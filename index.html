@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ColdSmart AI – บริหารพลังงานโรงงานห้องเย็น</title>
+<meta name="claude:search" content="Thai-language energy dashboard for an industrial cold storage factory. Users view load versus solar charts, explore a clickable 3D factory model, place equipment markers on an uploaded floor plan, size a rooftop solar PV system and compare costs, payback and CO2 emissions. Navy and frost-white industrial dashboard with green solar accents; similar to an energy management system or digital twin.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<style>
+:root{
+  --bg:#FFFFFF; --surf:#F6F9FC; --ink:#0F1E3A; --muted:#5B6B82; --faint:#8A97AB; --line:#E3E9F1;
+  --card:#FFFFFF; --card2:#F1F5FA;
+  --sky:#0EA5E9; --emerald:#10B981; --grad:linear-gradient(135deg,#0EA5E9 0%,#10B981 100%);
+  --gold:#F5B800; --gold2:#FB923C; --sun-grad:linear-gradient(135deg,#FACC15 0%,#FB923C 100%); --gold-ink:#3A2600;
+  --coral:#F43F5E; --indigo:#6366F1; --cyan:#0EA5E9; --pink:#F43F5E; --sun:#10B981; --warn:#F59E0B; --off:#94A3B8;
+  --shadow:0 1px 2px rgba(15,30,58,.04),0 8px 24px rgba(15,30,58,.06);
+  --r1:10px; --r2:18px; --r3:999px;
+  --disp:'IBM Plex Sans Thai',system-ui,sans-serif;--mono:'IBM Plex Mono','IBM Plex Sans Thai',ui-monospace,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{font-family:'IBM Plex Sans Thai',system-ui,sans-serif;color:var(--ink);font-size:15.5px;line-height:1.6;font-variant-numeric:tabular-nums;
+  background:radial-gradient(900px 520px at 100% -8%,#E0F2FE 0%,transparent 62%),radial-gradient(760px 520px at -8% 108%,#D1FAE5 0%,transparent 60%),#FFFFFF fixed}
+button,input,select{font:inherit;color:inherit}
+a{color:#0284C7}
+.app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+
+/* rail */
+.rail{background:rgba(255,255,255,.82);backdrop-filter:blur(10px);border-right:1px solid var(--line);color:var(--muted);padding:22px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 22px;color:var(--ink);font-family:var(--disp);font-weight:700;font-size:16px;line-height:1.2}
+.brand small{display:block;font-family:'IBM Plex Sans Thai',sans-serif;font-weight:400;font-size:12px;color:var(--faint);margin-top:3px}
+.mark{width:34px;height:34px;border-radius:11px;background:var(--grad);flex:none;box-shadow:0 6px 16px rgba(16,185,129,.3);position:relative}
+.mark::after{content:"";position:absolute;inset:9px;border-radius:50%;background:var(--sun-grad);box-shadow:0 0 0 3px rgba(255,255,255,.65)}
+.rail .nav{all:unset;cursor:pointer;padding:10px 14px;border-radius:var(--r3);font-size:14.5px;display:flex;gap:10px;align-items:center;min-height:24px;color:var(--muted)}
+.rail .nav:hover{background:var(--card2);color:var(--ink)}
+.rail .nav[aria-current=page]{background:var(--grad);color:#fff;font-weight:600;box-shadow:0 6px 18px rgba(14,165,233,.28)}
+.rail .nav svg{width:18px;height:18px;flex:none}
+.rail .foot{margin-top:auto;font-size:12px;color:var(--faint);padding:0 10px;line-height:1.5}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+
+/* main */
+main{min-width:0;padding:0 34px 64px}
+.top{display:flex;align-items:center;gap:14px;padding:20px 0 14px;flex-wrap:wrap}
+.top h2{font-family:var(--disp);font-size:22px;margin:0;font-weight:700}
+.top .grow{flex:1}
+.badge{font-size:12.5px;padding:3px 12px;border-radius:var(--r3);background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;white-space:nowrap}
+.btn{border:1px solid var(--line);background:#fff;padding:8px 16px;border-radius:var(--r3);cursor:pointer;font-size:14px;white-space:nowrap;color:var(--ink);min-height:40px;transition:box-shadow .15s,background .15s}
+.btn:hover{background:var(--surf);box-shadow:var(--shadow)}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff;font-weight:600;box-shadow:0 8px 20px rgba(14,165,233,.28)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.green{background:var(--grad);border-color:transparent;color:#fff;font-weight:600}
+.btn[aria-pressed=true]{background:#E0F2FE;border-color:#7DD3FC;color:#075985}
+.safety{font-size:13px;color:#92400E;padding:10px 14px;margin:0;display:flex;gap:8px;align-items:center;background:linear-gradient(90deg,#FFFBEB,#FFF7ED);border:1px solid #FDE68A;border-radius:var(--r1)}
+.safety svg{width:16px;height:16px;flex:none;color:var(--warn)}
+.view{display:none;padding-top:22px}
+.view.on{display:block}
+h1{font-family:var(--disp);font-size:clamp(26px,3.2vw,38px);line-height:1.2;font-weight:700;margin:0 0 10px;max-width:24ch;text-wrap:balance}
+h3{font-size:18px;margin:0 0 10px;font-weight:600}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r2);padding:20px 22px;box-shadow:var(--shadow)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+figure{margin:0}
+figcaption{font-weight:600;font-size:16px;margin-bottom:2px}
+.read{font-size:14px;color:#047857;margin:0 0 10px;font-weight:500}
+.chart-xl{position:relative;height:360px}
+.chart-m{position:relative;height:270px}
+.note{font-size:13px;color:var(--muted);margin:10px 0 0;max-width:85ch}
+.q{font-size:12px;padding:1px 9px;border-radius:var(--r3);white-space:nowrap;display:inline-block;line-height:1.7;border:1px solid transparent}
+.q-Measured{background:#D1FAE5;color:#047857}
+.q-Estimated{background:#FEF3C7;color:#92400E}
+.q-Sample{background:#F1F5F9;color:#475569}
+.q-Imported{background:#E0F2FE;color:#075985}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.dot.normal{background:var(--emerald)} .dot.attention{background:var(--warn)} .dot.offline{background:var(--off)}
+
+/* overview */
+.hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:16px;flex-wrap:wrap}
+.hero p{margin:0;max-width:70ch}
+.field-inline{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+select,input[type=number],input[type=text]{border:1px solid var(--line);border-radius:var(--r1);padding:8px 11px;background:#fff;color:var(--ink);min-height:40px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:22px 0}
+.kpis div{padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:var(--r2);box-shadow:var(--shadow)}
+.kpis dt{font-size:13px;color:var(--muted);line-height:1.35}
+.kpis dd{margin:6px 0 0;font-family:var(--disp);font-size:20px;font-weight:600;line-height:1.2}
+.kpis dd small{font-family:'IBM Plex Sans Thai',sans-serif;font-size:13px;font-weight:400;color:var(--muted)}
+.kpis .solar{background:linear-gradient(160deg,#FFFBEB 0%,#FFFFFF 70%);border-color:#FDE68A}
+.kpis .solar dd{color:#B45309}
+
+/* 3D */
+.split{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:20px}
+.viewer{position:relative;height:680px;border-radius:var(--r2);overflow:hidden;border:1px solid var(--line);background:#DCE9F5;box-shadow:var(--shadow)}
+.viewer canvas{display:block;width:100%;height:100%}
+.viewer:fullscreen{border-radius:0;height:100vh;width:100vw}
+.vtools{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:6}
+.glass{background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.9);box-shadow:0 8px 28px rgba(15,30,58,.14)}
+.btn.s{padding:5px 13px;font-size:13px;min-height:34px;background:rgba(255,255,255,.92);backdrop-filter:blur(6px)}
+.btn.s[aria-pressed=true]{background:var(--grad);border-color:transparent;color:#fff}
+.vsep{width:1px;background:rgba(15,30,58,.15);margin:2px 4px}
+.lbl-layer{position:absolute;top:0;left:0;pointer-events:none;z-index:2}
+.lbl{pointer-events:auto;cursor:pointer;border:1px solid #fff;font:inherit;background:rgba(255,255,255,.94);color:var(--ink);font-size:12px;line-height:1.5;padding:2px 10px 2px 7px;border-radius:999px;display:flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:0 4px 14px rgba(15,30,58,.18)}
+.lbl em{font-style:normal;color:#0369A1;font-weight:600;display:none}
+.viewer.sim .lbl em{display:inline}
+.lbl.off em{color:var(--coral)}
+.lbl:hover{background:#fff}
+.lbl.sel{background:var(--grad);color:#fff;border-color:transparent} .lbl.sel em{color:#fff}
+.lbl[data-lod=near],.lbl[data-lod=xray]{display:none}
+.viewer.near .lbl[data-lod=near],.viewer.xray .lbl[data-lod=xray]{display:flex}
+.viewer.near .lbl[data-lod=far]{display:none}
+.viewer.labels-off .lbl{display:none !important}
+.zone{pointer-events:none;border-radius:14px;padding:6px 12px 7px;color:#fff;font-size:12px;line-height:1.25;text-align:center;box-shadow:0 8px 22px rgba(15,30,58,.25);border:2px solid rgba(255,255,255,.9);transform:translateY(-10px);white-space:nowrap}
+.zone b{display:block;font-family:var(--disp);font-size:17px;font-weight:700}
+.viewer.labels-off .zone{display:none}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;padding:3px 9px;border-radius:var(--r1);transform:translate(12px,12px);display:none;z-index:7;white-space:nowrap}
+.loading3d{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.elist{display:flex;flex-direction:column;gap:4px;max-height:680px;overflow:auto}
+.elist .leg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:0 6px 8px}
+.elist .leg span{display:flex;align-items:center;gap:5px}
+.elist button{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r1);font-size:14px;border:1px solid transparent}
+.elist button:hover,.elist button.sel{background:#fff;border-color:var(--line);box-shadow:var(--shadow)}
+.elist button .grow{flex:1}
+/* overlays inside the 3D viewer: they stay visible in fullscreen */
+.hud,.ctl{position:absolute;top:var(--otop,62px);z-index:5;border-radius:var(--r2);padding:14px 16px;font-size:13px;max-height:calc(100% - 200px);overflow:auto}
+.hud{right:12px;width:272px}
+.ctl{left:12px;width:262px}
+.hud .clock{font-family:var(--disp);font-size:30px;font-weight:700;line-height:1;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hud .clock small{font-family:'IBM Plex Sans Thai',sans-serif;font-size:12px;font-weight:400;color:var(--muted);-webkit-text-fill-color:var(--muted);margin-left:6px}
+.hud dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 10px;margin:10px 0}
+.hud dt{color:var(--muted);white-space:nowrap} .hud dd{margin:0;font-weight:600;text-align:right;white-space:nowrap}
+.k-sun{color:#B45309} .k-grid{color:var(--coral)} .k-co2{color:#0369A1}
+.hud h4,.ctl h4{margin:6px 0 6px;font-size:13.5px;font-weight:600}
+.stack{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:4px 0 8px;background:var(--card2)}
+.stack i{display:block;height:100%}
+.bars{display:grid;gap:5px}
+.bar{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;font-size:12.5px}
+.bar i{width:10px;height:10px;border-radius:3px}
+.bar span:last-child{text-align:right;font-weight:600}
+.hide{all:unset;cursor:pointer;position:absolute;top:10px;right:12px;font-size:12px;color:var(--muted)}
+.hud.min dl,.hud.min h4,.hud.min .bars,.hud.min .stack,.hud.min .note,.ctl.min .ctl-body{display:none}
+.tiny{font-size:11.5px;color:var(--muted);margin:0 0 8px}
+.sw{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.sw span{flex:1} .sw small{color:var(--muted);font-weight:600;min-width:52px;text-align:right}
+.switch{all:unset;cursor:pointer;width:40px;height:22px;border-radius:11px;background:#CBD5E1;position:relative;flex:none;transition:background .15s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.switch[aria-checked=true]{background:var(--grad)}
+.switch[aria-checked=true]::after{left:21px}
+.switch:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+.sp{display:grid;gap:2px;margin-top:10px;font-size:12.5px;color:var(--muted)}
+.sp div{display:flex;justify-content:space-between;color:var(--ink)}
+.sp input{accent-color:var(--sky);width:100%;min-height:28px}
+.warn{margin-top:8px;padding:8px 10px;border-radius:var(--r1);font-size:12.5px;background:#FFF1F2;color:#9F1239;border:1px solid #FECDD3}
+.okmsg{margin-top:8px;padding:8px 10px;border-radius:var(--r1);font-size:12.5px;background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0}
+.simbar{position:absolute;left:12px;right:12px;bottom:12px;z-index:5;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border-radius:var(--r2);padding:10px 14px}
+.simbar .grp{display:flex;align-items:center;gap:8px}
+.simbar .t{flex:1 1 260px;display:flex;align-items:center;gap:10px}
+.simbar input[type=range]{flex:1;accent-color:var(--sky);min-height:30px}
+.simbar label{font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.simbar label input[type=range]{width:110px;flex:none}
+.simbar b{color:var(--ink);font-weight:600;min-width:48px;display:inline-block}
+.simbar select{min-height:34px;padding:4px 8px;font-size:13px}
+.ic{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--ink);padding:0}
+.ic svg{width:16px;height:16px}
+.ic.play{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 6px 16px rgba(14,165,233,.3)}
+.simtag{font-size:11.5px;color:#075985;background:#E0F2FE;border-radius:var(--r3);padding:1px 9px}
+.pad{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);z-index:5;display:none;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:6px;padding:10px;border-radius:var(--r2)}
+.viewer.walking .pad{display:grid}
+.pad button{all:unset;cursor:pointer;display:grid;place-items:center;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:18px;touch-action:none;user-select:none}
+.pad button:active{background:#E0F2FE}
+.pad .hint{grid-column:1/-1;font-size:11px;color:var(--muted);text-align:center}
+.viewer.walking canvas{cursor:grab}
+
+/* plan */
+.ptools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.ptools .sep{width:1px;height:28px;background:var(--line);margin:0 4px}
+.plan-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px}
+.pview{position:relative;height:540px;overflow:hidden;border:1px solid var(--line);border-radius:var(--r2);background:#F8FAFC;cursor:grab;touch-action:none;box-shadow:var(--shadow)}
+.pview.adding{cursor:crosshair}
+.pview.panning{cursor:grabbing}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0}
+.stage img,.stage svg{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.mk{position:absolute;transform:translate(-50%,-50%) scale(calc(1 / var(--k,1)));border:0;padding:0;background:none;cursor:pointer;display:flex;align-items:center;gap:4px;touch-action:none}
+.mk b{display:grid;place-items:center;min-width:28px;height:28px;padding:0 6px;border-radius:14px;background:var(--grad);color:#fff;font-size:11px;font-weight:600;box-shadow:0 0 0 2px #fff,0 3px 8px rgba(15,30,58,.2)}
+.mk.sel b{background:var(--sun-grad);color:var(--gold-ink)}
+.mk.unlinked b{background:#94A3B8}
+.mk span{background:#fff;color:var(--ink);font-size:11.5px;padding:0 6px;border-radius:4px;white-space:nowrap;display:none;box-shadow:0 2px 6px rgba(15,30,58,.15)}
+.mk:hover span,.mk.sel span,.pview.labels .mk span{display:block}
+.zoomhint{position:absolute;right:10px;bottom:8px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.9);padding:2px 9px;border-radius:var(--r3)}
+.form{display:grid;gap:12px}
+.form label{display:grid;gap:5px;font-size:13.5px;color:var(--muted)}
+.form label > span{color:var(--ink)}
+.form small{color:var(--faint)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.hidden{display:none !important}
+
+/* solar */
+.solar-wrap{display:grid;grid-template-columns:330px minmax(0,1fr);gap:24px;align-items:start}
+.fieldset{border:0;padding:0;margin:0 0 18px}
+.fieldset legend{font-weight:600;padding:0;margin-bottom:8px}
+.range-row{display:flex;align-items:center;gap:10px}
+.range-row input[type=range]{flex:1;accent-color:var(--sky);min-height:30px}
+.big{font-family:var(--disp);font-size:40px;font-weight:700;line-height:1.1}
+.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}
+.results div{padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:var(--r1)}
+.results dt{font-size:13px;color:var(--muted)}
+.results dd{margin:2px 0 0;font-size:18px;font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:right;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:500;color:var(--muted);font-size:13px;background:var(--surf)}
+tr.best td{background:#ECFDF5}
+.tbl{overflow:auto;border:1px solid var(--line);border-radius:var(--r2);background:#fff;box-shadow:var(--shadow)}
+.tbl table tr:last-child td{border-bottom:0}
+.lbh{display:flex;gap:10px}
+.lbh div{flex:1;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:var(--r1)}
+.lbh div.base{background:linear-gradient(160deg,#ECFDF5,#fff 70%);border-color:#A7F3D0}
+.lbh b{display:block;font-size:19px}
+.up{color:var(--coral)} .down{color:#047857}
+
+/* recs */
+.whatif{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:24px;align-items:start}
+.rec{background:#fff;border:1px solid var(--line);border-radius:var(--r2);padding:18px 22px;margin-bottom:14px;box-shadow:var(--shadow)}
+.rec header{display:flex;gap:12px;align-items:flex-start}
+.rec header h3{flex:1;margin:0}
+.rec .chk{display:flex;gap:8px;align-items:center;font-size:13.5px;color:var(--muted);white-space:nowrap;min-height:32px}
+.rec .chk input{accent-color:var(--emerald);width:18px;height:18px}
+.rec dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:7px 16px;margin:12px 0 0;font-size:14px}
+.rec dt{color:var(--muted)}
+.rec dd{margin:0}
+.conf{font-size:12.5px;padding:1px 9px;border-radius:var(--r3);background:var(--card2)}
+.sticky{position:sticky;top:16px}
+.sum dl{display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:0;font-size:14.5px}
+.sum dd{margin:0;font-weight:600;text-align:right}
+
+/* drawer + assistant */
+.drawer{position:fixed;top:0;right:0;height:100vh;width:min(440px,100vw);background:#fff;border-left:1px solid var(--line);box-shadow:-16px 0 40px rgba(15,30,58,.12);transform:translateX(104%);transition:transform .22s ease;z-index:20;display:flex;flex-direction:column}
+.drawer.open{transform:none}
+.drawer header{display:flex;align-items:center;gap:10px;padding:16px 20px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#F0F9FF,#ECFDF5)}
+.drawer header h3{margin:0;flex:1}
+.drawer .body{overflow:auto;padding:14px 20px 24px;flex:1}
+.x{all:unset;cursor:pointer;width:40px;height:40px;display:grid;place-items:center;border-radius:50%;font-size:22px}
+.x:hover{background:var(--card2)}
+.kv{width:100%;font-size:14px;border-collapse:collapse}
+.kv th{background:none;text-align:left;font-weight:400;color:var(--muted);width:46%;padding:6px 8px 6px 0;white-space:normal;vertical-align:top;font-size:13.5px}
+.kv td{text-align:left;padding:6px 0;white-space:normal}
+.kv tr.sec th{color:#0369A1;font-weight:600;padding-top:14px;font-size:14px}
+.status-line{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:var(--r1);background:var(--surf);font-size:14px;margin-bottom:6px}
+.chat{display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 13px;border-radius:var(--r2);font-size:14.5px;max-width:92%;white-space:pre-line}
+.msg.me{align-self:flex-end;background:var(--grad);color:#fff}
+.msg.bot{background:var(--surf);border:1px solid var(--line)}
+.msg .src{display:block;font-size:12.5px;color:var(--muted);margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 20px 0}
+.chips button{border:1px solid var(--line);background:#fff;border-radius:var(--r3);padding:5px 12px;font-size:13px;cursor:pointer}
+.chips button:hover{background:var(--surf)}
+.ask{display:flex;gap:8px;padding:12px 20px 18px}
+.ask input{flex:1}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;font-weight:500;padding:10px 18px;border-radius:var(--r3);font-size:14px;z-index:40;display:none;box-shadow:var(--shadow)}
+.viewer:fullscreen ~ .toast{display:none}
+.refs{font-size:13.5px;padding-left:18px}
+.refs li{margin-bottom:6px}
+hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.print-only{display:none}
+
+/* unslop pass (heydamir/unslop, CC BY 4.0): quiet chrome, one accent, color lives in the charts and the 3D scene */
+:root{--accent:#0369A1;--accent-soft:#E0F2FE}
+body{background:linear-gradient(180deg,#F4F8FB 0%,#FFFFFF 420px) fixed}
+.mark{background:#0369A1;box-shadow:none;border-radius:9px}
+.mark::after{background:#FACC15;box-shadow:none}
+.rail .nav{border-radius:10px;min-height:36px;padding:6px 12px}
+.rail .nav[aria-current=page]{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 0 0 1px #BAE6FD;font-weight:500}
+.btn{border-radius:10px}
+.btn.primary,.btn.green{background:var(--accent);box-shadow:none}
+.btn.primary:hover{filter:none;background:#075985}
+.btn[aria-pressed=true],.btn.s[aria-pressed=true]{background:var(--accent-soft);border-color:#BAE6FD;color:var(--accent)}
+.btn.s{border-radius:8px}
+.badge{border-radius:6px}
+h1,.top h2,.big,.kpis dd{font-weight:500}
+.brand{font-weight:600}
+.hud .clock{background:none;-webkit-text-fill-color:currentColor;color:var(--ink);font-weight:500}
+.rail .nav[aria-current=page] svg{color:var(--accent)}
+.ic.play{background:var(--accent);box-shadow:none}
+.switch[aria-checked=true]{background:var(--accent)}
+.msg.me{background:var(--accent)}
+.mk b{background:var(--accent);box-shadow:0 0 0 2px #fff}
+.mk.sel b{background:#B45309;color:#fff}
+.lbl.sel{background:var(--accent)}
+.kpis .solar{background:#FFFBEB}
+.lbh div.base{background:#F0FDF4}
+.drawer header{background:var(--surf)}
+.panel,.rec,.kpis div,.tbl,.pview,.viewer{box-shadow:0 1px 2px rgba(15,30,58,.05)}
+.safety{background:#FFFBEB}
+.read{color:#065F46}
+
+/* unslop pass 2: ink ramp, 4px grid, radius by size, mono figures */
+:root{--ink:#111827;--muted:#4B5565;--faint:#6B7487;--line:rgba(17,24,39,.08);--surf:#F5F7FA;--card2:#ECEFF4;--r1:8px;--r2:16px}
+body{background:#F5F7FA;font-size:15px}
+.rail{background:#FFFFFF;padding:24px 12px}
+.rail .nav{min-height:36px;padding:0 12px;gap:10px;font-size:14px}
+.brand{font-size:17px;padding:0 12px 24px}
+main{padding:0 32px 64px}
+.top{padding:16px 0 12px;min-height:64px}
+.top h2{font-size:20px;font-weight:500}
+h1{font-size:clamp(28px,2.8vw,36px);line-height:1.15;font-weight:500;letter-spacing:-.01em;max-width:28ch}
+h3{font-size:16px;font-weight:500}
+figcaption{font-size:15px;font-weight:500}
+.panel{padding:20px 24px;border-radius:16px}
+.view{padding-top:24px}
+.btn{border-radius:8px;min-height:36px;padding:0 16px;display:inline-flex;align-items:center;transition:background-color .15s cubic-bezier(.22,1,.36,1),border-color .15s cubic-bezier(.22,1,.36,1)}
+.btn:hover{box-shadow:none;background:var(--surf)}
+.btn:active{transform:scale(.98)}
+select,input[type=number],input[type=text]{border-radius:8px;min-height:36px;padding:0 12px;border-color:rgba(17,24,39,.12)}
+.safety{border-radius:8px;padding:8px 12px}
+.badge{border-radius:4px;padding:2px 8px;font-size:12px}
+.q,.conf{border-radius:4px;font-family:var(--mono);font-size:11.5px;padding:0 8px}
+.read{font-size:14px;margin:0 0 12px}
+.note{font-size:13px;color:var(--faint)}
+/* stats: number first, compact row of four */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:24px 0 16px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.stat dt{font-size:13px;color:var(--muted)}
+.stat dd{margin:8px 0 0;font-family:var(--mono);font-size:28px;line-height:1;font-weight:500;letter-spacing:-.01em}
+.stat dd small{font-family:'IBM Plex Sans Thai',sans-serif;font-size:13px;color:var(--faint);font-weight:400;margin-left:4px}
+.stat p{margin:8px 0 0;font-size:12.5px;color:var(--faint)}
+.stat.key dd{color:#B45309}
+.kpis{display:block;margin:0;background:none;border:0}
+.over-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+.facts{margin:0;display:grid;grid-template-columns:1fr auto;gap:0}
+.facts dt,.facts dd{padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.facts dt{color:var(--muted)}
+.facts dd{margin:0;text-align:right;font-family:var(--mono);font-size:13.5px}
+.facts dt:last-of-type,.facts dd:last-of-type{border-bottom:0}
+.cmp{display:grid;gap:12px;margin-top:8px}
+.cmp div{display:grid;gap:4px;font-size:13.5px}
+.cmp div span{display:flex;justify-content:space-between;color:var(--muted)}
+.cmp div span b{font-family:var(--mono);font-weight:500;color:var(--ink)}
+.cmp i{display:block;height:8px;border-radius:4px;background:#CBD5E1}
+.cmp i.s{background:linear-gradient(90deg,#FACC15,#FB923C)}
+.cmp i.g{background:linear-gradient(90deg,#38BDF8,#0EA5E9)}
+.results dd,.hud dd,.sum dd,.kv td,td{font-family:var(--mono);font-size:13.5px}
+.kv td{font-family:inherit;font-size:14px}
+th{font-weight:500}
+.results div,.lbh div{border-radius:12px}
+.rec{padding:20px 24px;border-radius:16px}
+.rec dl{grid-template-columns:144px minmax(0,1fr);gap:8px 16px}
+.tbl{border-radius:16px}
+.viewer,.pview{border-radius:16px}
+.hud,.ctl{padding:16px;border-radius:14px}
+.hud .clock{font-family:var(--mono);font-size:28px}
+.zone b{font-family:var(--mono);font-weight:500}
+.lbl em,#simTOut,.simbar b{font-family:var(--mono)}
+.elist button{min-height:36px;padding:0 12px;border-radius:8px}
+.drawer header{padding:16px 20px}
+.mk b{border-radius:6px;min-width:28px;height:24px;font-family:var(--mono)}
+/* 3D: small clean-vs-grid card always; detailed panels only in fullscreen */
+.energy{position:absolute;right:12px;top:var(--otop,62px);z-index:5;width:256px;border-radius:12px;padding:12px 16px;font-size:12.5px}
+.energy h4{margin:0 0 8px;font-size:13px;font-weight:500}
+.erow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.erow span{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.erow b{font-family:var(--mono);font-weight:500;white-space:nowrap}.erow span{white-space:nowrap}
+.erow i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.sw-sun{background:#F5B800}.sw-grid{background:#F43F5E}
+.ebar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--card2);margin:6px 0}
+.ebar i{display:block;height:100%;transition:width .3s cubic-bezier(.22,1,.36,1)}
+.ebar .sun{background:linear-gradient(90deg,#FACC15,#F59E0B)}.ebar .grid{background:linear-gradient(90deg,#FB7185,#F43F5E)}
+.energy p{margin:8px 0 0;font-size:12px;color:var(--faint)}
+.viewer .hud,.viewer .ctl{display:none}
+.viewer:fullscreen .hud,.viewer:fullscreen .ctl,.viewer.max .hud,.viewer.max .ctl{display:block}
+.viewer:fullscreen .energy,.viewer.max .energy{display:none}
+.viewer.max{position:fixed;inset:0;z-index:30;height:100vh;width:100vw;border-radius:0}
+@media (max-width:760px){
+  .vtools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .vtools::-webkit-scrollbar{display:none}
+  .vtools .btn{flex:none}
+  .energy{width:auto;left:12px;right:12px;padding:8px 12px}
+  .energy h4,.energy p{display:none}
+  .simbar label:not(:has(#simSpeed)){display:none}
+  .viewer.max .simbar label{display:flex}
+  .hud,.ctl{max-height:calc(100% - 220px)}
+}
+@media (max-width:1180px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.over-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:1180px){
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .split,.plan-wrap,.solar-wrap,.whatif,.grid2{grid-template-columns:minmax(0,1fr)}
+  .results{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}
+  .rail{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;flex-direction:row;overflow-x:auto;padding:6px;z-index:15;border-right:0;border-top:1px solid var(--line)}
+  .brand,.rail .foot{display:none}
+  .rail .nav{flex-direction:column;gap:2px;font-size:11.5px;padding:6px 10px;text-align:center}
+  main{padding:0 14px 96px}
+  .viewer{height:620px}
+  .hud,.ctl{width:auto;left:12px;right:12px}
+  .ctl{top:auto;bottom:150px}
+}
+@media (prefers-reduced-motion:reduce){.drawer,.btn,.switch,.switch::after{transition:none}}
+@media print{
+  .app,.drawer,.toast{display:none !important}
+  .print-only{display:block}
+  #report h1{font-size:22px}
+  #report img{max-width:100%;margin:8px 0}
+  #report table{font-size:12px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="เมนูหลัก">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><div>ColdSmart AI<small>พลังงานโรงงานห้องเย็น</small></div></div>
+    <button class="nav" data-go="overview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"/></svg>ภาพรวม</button>
+    <button class="nav" data-go="factory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>โรงงาน 3D</button>
+    <button class="nav" data-go="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4h18v16H3zM3 10h8v10M11 4v6M15 14h6"/></svg>แปลนโรงงาน</button>
+    <button class="nav" data-go="solar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>โซลาร์เซลล์</button>
+    <button class="nav" data-go="bills"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>ค่าไฟและคาร์บอน</button>
+    <button class="nav" data-go="recs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg>คำแนะนำ</button>
+    <button class="nav" data-go="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v4h16v-4"/></svg>รายงานและตั้งค่า</button>
+    <div class="foot">Prototype สำหรับวิเคราะห์และวางแผนเท่านั้น ไม่เชื่อมต่อหรือสั่งงานเครื่องจักร</div>
+  </nav>
+
+  <main>
+    <header class="top">
+      <h2 id="viewTitle">ภาพรวม</h2>
+      <span class="badge" title="ข้อมูลโรงงาน บิลค่าไฟ และใบเสนอราคาในหน้านี้เป็นข้อมูลสมมติ">ข้อมูลตัวอย่างจำลอง</span>
+      <span class="grow"></span>
+      <button class="btn primary" id="openAsk">ถาม ColdSmart</button>
+    </header>
+    <p class="safety"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18h.01"/></svg>คำแนะนำทั้งหมดเป็นผลวิเคราะห์เบื้องต้น ไม่ใช่คำสั่งควบคุมเครื่องจักร การเปลี่ยนค่าใด ๆ ต้องผ่านวิศวกรผู้ดูแลระบบ</p>
+
+    <!-- OVERVIEW -->
+    <section class="view" data-view="overview">
+      <div class="hero">
+        <div>
+          <h1 id="heroHead"></h1>
+          <p id="heroSub" class="muted"></p>
+        </div>
+        <label class="field-inline">เดือนที่แสดง <select id="monthSel"></select></label>
+      </div>
+      <dl class="stats" id="stats"></dl>
+      <div class="panel">
+        <figcaption>ไฟที่ใช้ตลอด 24 ชั่วโมง เทียบกับไฟจากโซลาร์</figcaption>
+        <p class="read" id="readHourly"></p>
+        <div class="chart-xl"><canvas id="chHourly" aria-label="กราฟโหลดไฟรายชั่วโมงเทียบกำลังผลิตโซลาร์"></canvas></div>
+        <p class="note">ช่องว่างระหว่างเส้นสีฟ้ากับพื้นที่สีทองคือไฟที่ยังต้องซื้อจากกริด ไฟโซลาร์จ่ายเข้าระบบไฟฟ้าภายในโรงงานและลดไฟที่ต้องซื้อ ไม่ได้ส่งตรงไปที่คอมเพรสเซอร์ตัวใดตัวหนึ่ง ชี้ที่กราฟเพื่อดูอุณหภูมิภายนอก</p>
+      </div>
+      <div class="over-grid">
+        <figure class="panel"><figcaption>การใช้ไฟ 24 เดือน</figcaption><p class="read" id="readMonthly"></p><div class="chart-m"><canvas id="chMonthly"></canvas></div><p class="note" id="billSrcNote"></p></figure>
+        <div class="panel">
+          <h3>ซื้อไฟจากกริดต่อปี</h3>
+          <p class="read" id="readCompare"></p>
+          <div class="cmp" id="cmp"></div>
+          <p class="note">“หลังติดโซลาร์” เป็นผลจำลองก่อนลงทุน ไม่ใช่ข้อมูลจริงหลังติดตั้ง</p>
+          <h3 style="margin-top:24px" id="factsTitle">รายละเอียดเดือนนี้</h3>
+          <dl class="facts" id="kpis"></dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- FACTORY 3D -->
+    <section class="view" data-view="factory">
+      <div class="split">
+        <div class="viewer" id="viewer">
+          <div class="loading3d" id="load3d">กำลังโหลดภาพจำลองโรงงาน…</div>
+          <div class="vtools">
+            <button class="btn s" data-cam="home" aria-pressed="true">ทั้งโรงงาน</button><button class="btn s" data-cam="machine" aria-pressed="false">ห้องเครื่อง</button><button class="btn s" data-cam="roof" aria-pressed="false">หลังคาโซลาร์</button><button class="btn s" data-cam="rooms" aria-pressed="false">ห้องเย็น</button>
+            <span class="vsep"></span>
+            <button class="btn s" id="btnWalk" aria-pressed="false">เดินชมโรงงาน</button><button class="btn s" id="btnXray" aria-pressed="false">มองทะลุผนัง</button><button class="btn s" id="btnLabels" aria-pressed="true">ป้ายชื่อ</button><button class="btn s" id="btnFull">เต็มจอ</button>
+          </div>
+          <div class="energy glass" aria-label="ไฟที่โรงงานใช้ตอนนี้มาจากไหน">
+            <h4>ไฟตอนนี้มาจากไหน</h4>
+            <div class="erow"><span><i class="sw-sun"></i>พลังงานสะอาด</span><b id="eSolarV"></b></div>
+            <div class="ebar"><i id="eSolar" class="sun"></i><i id="eGrid" class="grid"></i></div>
+            <div class="erow"><span><i class="sw-grid"></i>ซื้อจากกริด</span><b id="eGridV"></b></div>
+            <p id="eCo2"></p>
+          </div>
+          <div class="ctl glass min" id="ctl">
+            <button class="hide" id="ctlMin" type="button">ขยาย</button>
+            <h4>แผงควบคุม (จำลอง)</h4>
+            <div class="ctl-body">
+              <p class="tiny">ลองเปิด/ปิดเครื่องและปรับอุณหภูมิเพื่อดูผลก่อนตัดสินใจ ไม่ส่งคำสั่งไปเครื่องจักรจริง</p>
+              <div id="ctlSw"></div>
+              <label class="sp"><div><span>Setpoint ห้อง A (Chilled)</span><b id="spAOut"></b></div><input type="range" id="spA" min="0" max="8" step="0.5"><span>ตอนนี้ในห้อง <b id="tA"></b></span></label>
+              <label class="sp"><div><span>Setpoint ห้อง B (Frozen)</span><b id="spBOut"></b></div><input type="range" id="spB" min="-28" max="-12" step="0.5"><span>ตอนนี้ในห้อง <b id="tB"></b></span></label>
+              <div id="ctlWarn"></div>
+              <button class="btn s" id="ctlReset" type="button" style="margin-top:10px">คืนค่าเดิมทั้งหมด</button>
+            </div>
+          </div>
+          <div class="hud glass" id="hud">
+            <button class="hide" id="hudMin" type="button">ย่อ</button>
+            <div class="clock" id="hClock"></div>
+            <h4>ตอนนี้ไฟถูกใช้ที่ไหน</h4>
+            <div class="stack" id="hStack"></div>
+            <div class="bars" id="hBars"></div>
+            <dl id="hStats"></dl>
+            <p class="note" style="margin-top:4px;font-size:11.5px">ค่าจำลองจากโปรไฟล์ตัวอย่าง ไม่ได้อ่านจากมิเตอร์จริง</p>
+          </div>
+          <div class="pad glass" id="pad" aria-label="ปุ่มเดิน">
+            <button data-move="tl" aria-label="หันซ้าย">↶</button><button data-move="f" aria-label="เดินหน้า">▲</button><button data-move="tr" aria-label="หันขวา">↷</button>
+            <button data-move="l" aria-label="ก้าวซ้าย">◀</button><button data-move="b" aria-label="ถอยหลัง">▼</button><button data-move="r" aria-label="ก้าวขวา">▶</button>
+          </div>
+          <div class="simbar glass" role="group" aria-label="ตัวควบคุมการจำลองเวลา">
+            <div class="grp">
+              <button class="ic play" id="simPlay" type="button"></button>
+              <button class="ic" id="simStop" type="button" aria-label="หยุดและกลับไปเวลาปัจจุบัน" title="หยุด"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h12v12H6z"/></svg></button>
+            </div>
+            <div class="t"><span class="simtag">จำลองเวลา</span><input type="range" id="simT" min="0" max="23.75" step="0.25" aria-label="เวลาในวันที่จำลอง"><b id="simTOut"></b></div>
+            <label>ความเร็ว <select id="simSpeed"><option value="1">1 ชม./วินาที</option><option value="3">3 ชม./วินาที</option><option value="0.25">15 นาที/วินาที</option></select></label>
+            <label>โซลาร์ <input type="range" min="10" max="276" step="5" data-bind="solar.kwp" aria-label="ขนาดโซลาร์ kWp"><b id="simKwpOut"></b></label>
+            <label>อากาศร้อนขึ้น <input type="range" id="simTemp" min="-3" max="5" step="0.5" value="0" aria-label="ปรับอุณหภูมิภายนอก"><b id="simTempOut"></b></label>
+          </div>
+          <div id="tip"></div>
+        </div>
+        <div class="elist" id="equipList"></div>
+      </div>
+      <p class="note">ภาพนี้เป็น Illustrative 3D Digital Twin เพื่อการนำเสนอ ไม่ใช่แบบก่อสร้างหรือแบบติดตั้งจริง ลากเพื่อหมุน เลื่อนล้อเมาส์เพื่อซูม คลิกขวาค้างเพื่อเลื่อนมุมมอง คลิกอุปกรณ์เพื่อดูรายละเอียด สถานะ “ไม่มีข้อมูลล่าสุด” ไม่ได้แปลว่าเครื่องเสีย</p>
+    </section>
+
+    <!-- PLAN 2D -->
+    <section class="view" data-view="plan">
+      <div class="ptools">
+        <label class="btn" for="planFile">อัปโหลดแปลนโรงงาน</label>
+        <input type="file" id="planFile" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" class="hidden">
+        <select id="pdfPage" class="hidden" aria-label="เลือกหน้า PDF"></select>
+        <button class="btn" id="planDemo">ใช้แปลนตัวอย่าง</button>
+        <button class="btn" id="planDownload">ดาวน์โหลดแปลน</button>
+        <span class="sep"></span>
+        <select id="mkType" aria-label="ประเภทอุปกรณ์ที่จะเพิ่ม"></select>
+        <button class="btn" id="addMode" aria-pressed="false">วางอุปกรณ์บนแปลน</button>
+        <span class="sep"></span>
+        <button class="btn" id="zIn" aria-label="ซูมเข้า">+</button>
+        <button class="btn" id="zOut" aria-label="ซูมออก">−</button>
+        <button class="btn" id="zFit">พอดีจอ</button>
+        <button class="btn" id="tLabels" aria-pressed="false">แสดงชื่อทั้งหมด</button>
+      </div>
+      <div class="plan-wrap">
+        <div>
+          <div class="pview" id="pview"><div class="stage" id="stage"></div><span class="zoomhint" id="zoomHint"></span></div>
+          <p class="note" id="planNote"></p>
+        </div>
+        <div class="panel">
+          <div id="mkEditor"><h3>อุปกรณ์บนแปลน</h3><p class="muted small">คลิก marker เพื่อแก้ไข ลากเพื่อย้ายตำแหน่ง หรือกด “วางอุปกรณ์บนแปลน” แล้วคลิกตำแหน่งบนแปลนเพื่อเพิ่ม</p></div>
+          <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+          <div class="form">
+            <label><span>สเกลแปลน: ความกว้างจริงของทั้งภาพ (เมตร)</span><input type="number" min="1" step="1" data-bind="planScaleM"></label>
+            <p class="muted small" id="scaleOut" style="margin:0"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SOLAR -->
+    <section class="view" data-view="solar">
+      <div class="solar-wrap">
+        <form class="panel" onsubmit="return false">
+          <fieldset class="fieldset"><legend>ขนาดระบบ</legend>
+            <div class="range-row"><input type="range" min="10" max="400" step="5" data-bind="solar.kwp" id="kwpRange" aria-label="ขนาดระบบ kWp"><b id="kwpOut" style="min-width:76px;text-align:right"></b></div>
+            <p class="muted small" id="roofOut" style="margin:6px 0 0"></p>
+          </fieldset>
+          <div class="form">
+            <label><span>Specific PV yield (kWh/kWp/ปี)</span><input type="number" step="10" data-bind="solar.yield"><small>ใช้ค่า PVOUT ของพิกัดโรงงานจาก Global Solar Atlas โดยตรง ไม่ต้องคูณ Performance Ratio ซ้ำ ภาพรวมประเทศไทย ~3.55–4.25 kWh/kWp/วัน</small></label>
+            <label><span>พื้นที่หลังคาที่ติดตั้งได้จริง (m²)</span><input type="number" step="50" data-bind="solar.roof"></label>
+            <label><span>พื้นที่ต่อ 1 kWp (m²)</span><input type="number" step="0.5" data-bind="solar.m2PerKwp"></label>
+            <label><span>ราคาติดตั้งต่อ kWp ตามใบเสนอราคา (บาท/kWp)</span><input type="number" step="500" data-bind="solar.capexPerKwp"><small>ค่าตัวอย่างจากใบเสนอราคาสมมติ ให้หารราคารวมในใบเสนอราคาจริงด้วยขนาดระบบ</small></label>
+            <label><span>ค่า O&amp;M ต่อ kWp ต่อปี (บาท)</span><input type="number" step="10" data-bind="solar.omPerKwp"></label>
+            <label><span>อัตรารับซื้อไฟส่วนเกิน (บาท/kWh)</span><input type="number" step="0.1" data-bind="solar.exportRate"><small>ใส่ 0 ถ้าไม่มีสัญญาขายไฟ</small></label>
+          </div>
+        </form>
+        <div>
+          <div id="solarHead"></div>
+          <dl class="results" id="solarResults"></dl>
+          <h3 style="margin-top:22px">ช่วงประมาณการ (Low–Base–High)</h3>
+          <div class="lbh" id="solarLBH"></div>
+          <p class="note">Low/High ปรับ Specific yield ±10% เพื่อสะท้อนความไม่แน่นอนของเงาบัง ทิศ มุมแผง และสภาพอากาศ ยังไม่รวม Demand charge เพราะต้องมีข้อมูล Peak ตามช่วงเวลาคิดค่าบริการที่ยืนยันได้</p>
+          <h3 style="margin-top:22px">เปรียบเทียบขนาดระบบ</h3>
+          <div class="tbl"><table id="sizeTable"></table></div>
+          <p class="note" id="sizeNote"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- BILLS + CO2 -->
+    <section class="view" data-view="bills">
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div><h3 style="margin:0">การใช้ไฟรายเดือน เทียบปีต่อปี</h3><p class="read" id="readBills" style="margin:4px 0 0"></p></div>
+          <div class="row">
+            <label class="btn" for="billFile">นำเข้าบิล (CSV)</label><input type="file" id="billFile" accept=".csv,text/csv" class="hidden">
+            <button class="btn" id="billTemplate">ดาวน์โหลดแบบฟอร์ม CSV</button>
+            <button class="btn" id="billReset">ใช้ข้อมูลตัวอย่าง</button>
+          </div>
+        </div>
+        <div class="chart-m"><canvas id="chBills"></canvas></div>
+        <p class="note">การเปรียบเทียบเบื้องต้น: ถ้าปริมาณสินค้า วันทำงาน อุณหภูมิภายนอก หรือ setpoint เปลี่ยนมาก ส่วนต่างอาจไม่ได้มาจากมาตรการประหยัดอย่างเดียว ควร normalize ด้วย kWh/ตันสินค้า หรือ kWh/m³ (แสดงในตาราง)</p>
+      </div>
+      <div class="tbl" style="margin-top:16px"><table id="billTable"></table></div>
+
+      <h3 style="margin-top:32px">คำนวณค่าไฟและคาร์บอนจากบิล</h3>
+      <div class="grid2">
+        <form class="panel form" id="billCalc" onsubmit="return false">
+          <label><span>ไฟฟ้าที่ใช้ทั้งหมดของโรงงาน (kWh)</span><input type="number" min="0" step="any" id="bc_total"></label>
+          <label><span>ไฟฟ้าที่ผลิตเองและใช้ในโรงงาน (kWh)</span><input type="number" min="0" step="any" id="bc_self"></label>
+          <label><span>ค่าไฟฐาน (บาท/หน่วย)</span><input type="number" min="0" step="any" id="bc_base"></label>
+          <label><span>ค่า Ft (บาท/หน่วย)</span><input type="number" min="0" step="any" id="bc_ft"></label>
+          <label><span>ค่าความต้องการไฟฟ้าสูงสุด (kW)</span><input type="number" min="0" step="any" id="bc_demand"></label>
+          <label><span>อัตราค่า Demand (บาท/kW)</span><input type="number" min="0" step="any" id="bc_drate"></label>
+          <label><span>ค่าบริการรายเดือน (บาท)</span><input type="number" min="0" step="any" id="bc_service"></label>
+          <p class="note" id="bc_err" style="color:#B91C1C"></p>
+          <div class="row"><button class="btn" type="button" id="bc_fill">ใช้ตัวเลขของเดือนที่เลือก</button></div>
+        </form>
+        <div class="panel" id="bc_out"></div>
+      </div>
+      <p class="note">สูตรเดียวกับโค้ด Python ของทีม: ค่าไฟคิดจากไฟที่ซื้อจากกริด (ไฟทั้งหมด − ไฟที่ผลิตเองและใช้จริง) คาร์บอน = ไฟที่ซื้อ × (EF Scope 2 + Scope 3) และคาร์บอนที่ลดได้ = ไฟที่ผลิตเองและใช้จริง × EF Scope 2 ค่า VAT และ EF แก้ได้ในหน้ารายงานและตั้งค่า</p>
+
+      <h3 style="margin-top:32px">การปล่อยก๊าซเรือนกระจก</h3>
+      <div class="grid2">
+        <div class="panel"><p class="read" id="readCO2"></p><div class="chart-m"><canvas id="chCO2"></canvas></div></div>
+        <div class="panel">
+          <div class="form">
+            <label><span>สารทำความเย็นของวงจรหลัก</span><select data-bind="refrig.type" id="refType"></select></label>
+            <label><span>ปริมาณสารทำความเย็นที่เติม/รั่วต่อปี (kg) ตามบันทึกซ่อมบำรุง</span><input type="number" step="0.1" min="0" data-bind="refrig.leakKg"></label>
+          </div>
+          <div id="co2Text" style="margin-top:14px"></div>
+        </div>
+      </div>
+      <div class="tbl" style="margin-top:16px"><table id="efTable"></table></div>
+    </section>
+
+    <!-- RECS -->
+    <section class="view" data-view="recs">
+      <div class="whatif">
+        <div id="recList"></div>
+        <div class="panel sticky sum" id="whatifSum"></div>
+      </div>
+    </section>
+
+    <!-- REPORT + SETTINGS -->
+    <section class="view" data-view="report">
+      <div class="grid2">
+        <div class="panel">
+          <h3>ส่งออก</h3>
+          <div class="row">
+            <button class="btn primary" id="expReport">พิมพ์รายงานสรุป (PDF)</button>
+            <button class="btn" id="expBills">ตารางรายเดือน (CSV)</button>
+            <button class="btn" id="expEquip">ตารางอุปกรณ์ (CSV)</button>
+            <button class="btn" id="expPng">กราฟโหลดเทียบโซลาร์ (PNG)</button>
+          </div>
+          <p class="note">รายงาน PDF ใช้คำสั่งพิมพ์ของเบราว์เซอร์ เลือก “Save as PDF” ในหน้าต่างพิมพ์</p>
+          <h3 style="margin-top:24px">อัตราค่าไฟ (ใช้ในสูตรค่าไฟของทีม)</h3>
+          <div class="form">
+            <label><span>ค่าไฟฐาน (บาท/หน่วย)</span><input type="number" step="0.01" data-bind="tariff.base"></label>
+            <label><span>ค่า Ft (บาท/หน่วย)</span><input type="number" step="0.0001" data-bind="tariff.ft"></label>
+            <label><span>อัตราค่า Demand (บาท/kW)</span><input type="number" step="0.01" data-bind="tariff.demandRate"></label>
+            <label><span>ค่าบริการรายเดือน (บาท)</span><input type="number" step="0.01" data-bind="tariff.service"></label>
+            <label><span>VAT (สัดส่วน เช่น 0.07)</span><input type="number" step="0.01" data-bind="tariff.vat"></label>
+          </div>
+          <p class="note">ค่าเริ่มต้นเป็นค่าตัวอย่าง ให้กรอกจากบิลจริงและประเภทผู้ใช้ไฟของโรงงาน พร้อมวันที่มีผลของอัตรา ดูอัตรา Ft ได้ที่ PEA/MEA</p>
+        </div>
+        <div class="panel">
+          <h3>Emission factor</h3>
+          <div class="form">
+            <label><span>ไฟฟ้า Grid mix สำหรับ CFO Scope 2 (kgCO₂e/kWh)</span><input type="number" step="0.0001" data-bind="ef.grid"><small>TGO Emission Factor CFO (ม.ค. 2569, อัปเดต ก.พ. 2569) ข้อมูลปี 2022–2024 ใช้ตั้งแต่ 1 ม.ค. 2569 ค่า CFP 0.5562 เป็นคนละวัตถุประสงค์ อย่าใช้แทนกัน</small></label>
+            <label><span>Scope 3 ต้นน้ำ/สายส่ง (kgCO₂e/kWh)</span><input type="number" step="0.0001" data-bind="ef.scope3"><small>ค่า 0.0812 มาจากสมมติฐานในโค้ดของทีม ควรระบุแหล่งอ้างอิงก่อนนำเสนอ</small></label>
+          </div>
+          <h3 style="margin-top:24px">แหล่งอ้างอิง</h3>
+          <ol class="refs" id="refs"></ol>
+          <button class="btn" id="resetAll" style="margin-top:12px">ล้างข้อมูลและกลับไปใช้ข้อมูลตัวอย่าง</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <aside class="drawer" id="drawer" aria-label="รายละเอียดอุปกรณ์" aria-hidden="true">
+    <header><h3 id="dTitle"></h3><button class="x" data-close="drawer" aria-label="ปิด">×</button></header>
+    <div class="body" id="dBody"></div>
+  </aside>
+
+  <aside class="drawer" id="askDrawer" aria-label="ถาม ColdSmart" aria-hidden="true">
+    <header><h3>ถาม ColdSmart</h3><button class="x" data-close="askDrawer" aria-label="ปิด">×</button></header>
+    <div class="body"><div class="chat" id="chat"></div></div>
+    <div class="chips" id="chips"></div>
+    <form class="ask" id="askForm"><input type="text" id="askInput" placeholder="เช่น ควรติดโซลาร์กี่ kWp" aria-label="คำถาม"><button class="btn primary">ส่ง</button></form>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div id="report" class="print-only"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { OutlinePass } from 'three/addons/postprocessing/OutlinePass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const fmt=(n,d=0)=>(n==null||!isFinite(n))?'–':Number(n).toLocaleString('th-TH',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MONTHS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const MONTHS_FULL=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const DAYS=[31,28,31,30,31,30,31,31,30,31,30,31];
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',3200);}
+// Inside an embedded viewer (e.g. a claude.ai artifact) downloads and printing are blocked, so fall back to copy / in-page view
+const inFrame=(()=>{try{return window.self!==window.top;}catch{return true;}})();
+function showFile(name,content){
+  $('#dTitle').textContent=name;
+  $('#dBody').innerHTML=typeof content==='string'&&content.startsWith('data:image')
+    ?`<p class="note">กดค้างหรือคลิกขวาที่รูปเพื่อบันทึก</p><img src="${content}" alt="" style="max-width:100%;border:1px solid var(--line);border-radius:8px">`
+    :`<p class="note">ดาวน์โหลดไฟล์ไม่ได้ในหน้านี้ คัดลอกข้อความด้านล่างไปวางใน Excel หรือโปรแกรมแก้ข้อความ</p><textarea readonly style="width:100%;height:60vh;font-family:var(--mono);font-size:12px;border:1px solid var(--line);border-radius:8px;padding:8px">${esc(content)}</textarea>`;
+  openDrawer('drawer');
+}
+function download(name,content,type='text/plain'){
+  if(inFrame){
+    if(typeof content==='string'&&!content.startsWith('data:')&&navigator.clipboard)navigator.clipboard.writeText(content).then(()=>toast(`คัดลอก ${name} แล้ว วางใน Excel ได้เลย`),()=>showFile(name,content));
+    else showFile(name,content);
+    return;
+  }const a=document.createElement('a');a.href=typeof content==='string'&&content.startsWith('data:')?content:URL.createObjectURL(new Blob([content],{type}));a.download=name;document.body.appendChild(a);a.click();a.remove();}
+
+/* ---------- sample model (ข้อมูลตัวอย่างจำลอง) ---------- */
+const BASE_LOAD=[168,165,163,162,162,165,175,192,210,224,236,246,252,256,258,254,244,230,214,202,192,184,177,171]; // kW
+const LOAD_MF=[0.94,0.98,1.06,1.10,1.08,1.02,1.00,0.99,0.98,0.98,0.95,0.92];
+const PV_RAW=[1.03,1.08,1.12,1.10,1.00,0.92,0.90,0.90,0.90,0.95,1.02,1.08];
+const PV_MF=(()=>{const t=PV_RAW.reduce((a,v,i)=>a+v*DAYS[i],0);return PV_RAW.map(v=>v*365/t);})();
+const SHAPE=(()=>{const a=[];for(let h=0;h<24;h++){const x=(h+0.5-6)/12;a.push(x>0&&x<1?Math.pow(Math.sin(Math.PI*x),1.3):0);}const s=a.reduce((p,v)=>p+v,0);return a.map(v=>v/s);})();
+const AMB_MAX=[32,34,36,37,35,33,32,32,32,32,31,31];
+const amb=(m,h)=>{const mx=AMB_MAX[m],mn=mx-8;return mn+(mx-mn)*(0.5-0.5*Math.cos(2*Math.PI*(h-3)/24));};
+
+const REFRIGERANTS={'R-404A':3942.8,'R-134a':1300,'R-407C':1624.21,'R-32':677,'ไม่ทราบ':null};
+const SEC_BENCH={Chilled:[37,481],Frozen:[46,212]};
+
+const EQUIP=[
+ {id:'C01',name:'Compressor 01',type:'Compressor',loc:'ห้องเครื่อง',pos:[23.5,0,-4],rated:75,measured:58,hours:20,meteredMonth:34800,quality:'Measured',source:'Sub-meter SM-01',status:'normal',year:2562,sensor:{suction:'−31 °C / 1.1 bar(g)',discharge:'41 °C / 18.2 bar(g)'},setpoint:'Suction −30 °C'},
+ {id:'C02',name:'Compressor 02',type:'Compressor',loc:'ห้องเครื่อง',pos:[27,0,-4],rated:75,hours:18,lf:0.7,quality:'Estimated',source:'ประมาณจาก Rated kW × ชั่วโมง × Load factor',status:'normal',year:2562,setpoint:'Suction −30 °C'},
+ {id:'C03',name:'Compressor 03',type:'Compressor',loc:'ห้องเครื่อง',pos:[30.5,0,-4],rated:55,hours:10,lf:0.5,quality:'Estimated',source:'ประมาณจาก Rated kW × ชั่วโมง × Load factor',status:'offline',year:2565,setpoint:'Suction −8 °C'},
+ {id:'CD1',name:'Condenser',type:'Condenser',loc:'หลังคาห้องเครื่อง',pos:[27,6,-4],rated:15,hours:20,lf:0.8,quality:'Estimated',source:'ประมาณจากพิกัดพัดลม',status:'attention',note:'แนวโน้ม head pressure สูงขึ้นช่วงบ่ายเมื่ออุณหภูมิภายนอกเกิน 35 °C (ข้อมูลตัวอย่าง)'},
+ {id:'EA',name:'Evaporator Fan A',type:'Evaporator',loc:'Cold Room A',pos:[-10,7,-8],rated:4,hours:24,lf:0.9,quality:'Estimated',source:'ประมาณจากพิกัดพัดลม',status:'normal'},
+ {id:'EB',name:'Evaporator Fan B',type:'Evaporator',loc:'Cold Room B',pos:[10,7,-8],rated:6,hours:24,lf:0.9,quality:'Estimated',source:'ประมาณจากพิกัดพัดลม',status:'normal'},
+ {id:'RA',name:'Cold Room A',type:'Cold Room',sub:'Chilled',loc:'อาคารห้องเย็น ฝั่งตะวันตก',pos:[-10,0,0],setT:2,roomT:2.4,vol:4800,quality:'Estimated',source:'จัดสรรพลังงานตามปริมาตร × ผลต่างอุณหภูมิ',status:'attention',note:'อุณหภูมิห้องสูงกว่า setpoint 0.4 °C ช่วงรับสินค้า 10:00–15:00 (ข้อมูลตัวอย่าง)'},
+ {id:'RB',name:'Cold Room B',type:'Cold Room',sub:'Frozen',loc:'อาคารห้องเย็น ฝั่งตะวันออก',pos:[10,0,0],setT:-20,roomT:-19.6,vol:4800,quality:'Estimated',source:'จัดสรรพลังงานตามปริมาตร × ผลต่างอุณหภูมิ',status:'normal'},
+ {id:'PV',name:'Solar PV Panels',type:'Solar PV Array',loc:'หลังคาอาคารห้องเย็น',pos:[0,10,0],quality:'Sample',source:'ผลจำลองจาก Solar PV Planner',status:'normal'},
+ {id:'INV',name:'Solar Inverter',type:'Solar Inverter',loc:'ผนังห้องเครื่องด้านใต้',pos:[29.5,1.5,1.4],quality:'Sample',source:'ผลจำลอง',status:'normal'},
+ {id:'MM',name:'Main Electrical Meter',type:'Meter',loc:'หน้าห้องเครื่อง',pos:[33.4,1.2,-2],quality:'Sample',source:'ข้อมูลตัวอย่างจำลอง',status:'normal'},
+ {id:'SM',name:'Sub-meter ระบบทำความเย็น',type:'Meter',loc:'ตู้ไฟห้องเครื่อง',pos:[24.5,1.5,1.4],quality:'Measured',source:'Sub-meter SM-01 (ข้อมูลตัวอย่าง)',status:'normal'},
+];
+const EQ=Object.fromEntries(EQUIP.map(e=>[e.id,e]));
+const MK_TYPES={'Compressor':'C','Condenser':'CD','Evaporator':'EV','Cold Room':'R','Electrical Panel':'EP','Solar Inverter':'INV','Solar PV Array':'PV','Meter':'M','Pump':'P','Fan':'F','Other':'O'};
+
+/* ---------- state ---------- */
+const KEY='coldsmart.v1', PLAN_KEY='coldsmart.plan';
+const DEFAULTS={
+  solar:{kwp:100,yield:1400,capexPerKwp:25000,omPerKwp:250,exportRate:0,roof:1800,m2PerKwp:6.5},
+  tariff:{base:3.48,ft:0.3972,demandRate:132.93,service:312.24,vat:0.07},
+  ef:{grid:0.4750,scope3:0.0812},
+  refrig:{type:'R-404A',leakKg:3,chargeKg:120},
+  month:3, planScaleM:72,
+  measures:{R1:true,R2:true,R3:false,R4:true,R5:true,R6:false},
+  markers:null, bills:null
+};
+function merge(a,b){for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object'&&!Array.isArray(a[k]))merge(a[k],b[k]);else a[k]=b[k];}return a;}
+function loadState(){try{const s=JSON.parse(localStorage.getItem(KEY));return merge(structuredClone(DEFAULTS),s||{});}catch{return structuredClone(DEFAULTS);}}
+let S=loadState();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch{toast('บันทึกข้อมูลในเบราว์เซอร์ไม่ได้ พื้นที่จัดเก็บเต็ม');}}
+const markerPos=e=>({x:(e.pos[0]+36)/72*100,y:(e.pos[2]+16)/38*100});
+if(!S.markers) S.markers=EQUIP.map(e=>({id:'m_'+e.id,type:e.type,label:e.name,eq:e.id,...markerPos(e)}));
+
+/* ---------- calculation engine ---------- */
+/* Electricity bill + carbon: a direct port of the team's Python formula. Keep the two in step. */
+function calcBill({total_units,self_units=0,demand=0},t=S.tariff,ef=S.ef){
+  const used_self_units=Math.min(self_units,total_units);
+  const grid_units=Math.max(0,total_units-used_self_units);
+  const unused_self_units=Math.max(0,self_units-total_units);
+  const energy_cost=grid_units*t.base;
+  const demand_cost=demand*t.demandRate;
+  const ft_cost=grid_units*t.ft;
+  const subtotal_cost=energy_cost+demand_cost+ft_cost+t.service;
+  const vat_amount=subtotal_cost*t.vat;
+  const total_cost=subtotal_cost+vat_amount;
+  const scope2=grid_units*ef.grid;
+  const scope3=grid_units*ef.scope3;
+  const total_carbon=scope2+scope3;
+  const carbon_saved=used_self_units*ef.grid;
+  return {total_units,used_self_units,grid_units,unused_self_units,energy_cost,demand_cost,ft_cost,service:t.service,subtotal_cost,vat_amount,total_cost,scope2,scope3,total_carbon,carbon_saved};
+}
+// energy part of the price per kWh (base + Ft), used where only the hourly energy charge matters
+function rateAt(h,t=S.tariff){return t.base+t.ft;}
+const efTotal=()=>S.ef.grid+S.ef.scope3;
+function simulate(o={}){
+  const kwp=o.kwp??S.solar.kwp, Y=o.yield??S.solar.yield;
+  const capex=kwp*S.solar.capexPerKwp, om=kwp*S.solar.omPerKwp;
+  const A={load:0,pv:0,self:0,imp:0,exp:0,costBase:0,avoided:0}; const months=[];
+  for(let m=0;m<12;m++){
+    const dY=Y/365*PV_MF[m]; const M={load:0,pv:0,self:0,imp:0,exp:0,costBase:0,avoided:0,peak:0,hourly:[]};
+    for(let h=0;h<24;h++){
+      const L=BASE_LOAD[h]*LOAD_MF[m], P=kwp*dY*SHAPE[h], sc=Math.min(L,P), r=rateAt(h);
+      M.hourly.push({L,P,sc,T:amb(m,h)});
+      M.load+=L;M.pv+=P;M.self+=sc;M.imp+=Math.max(L-P,0);M.exp+=Math.max(P-L,0);M.costBase+=L*r;M.avoided+=sc*r;M.peak=Math.max(M.peak,L);
+    }
+    for(const k of ['load','pv','self','imp','exp']){M[k]*=DAYS[m];A[k]+=M[k];}
+    M.peak*=1.06; M.billBase=calcBill({total_units:M.load,self_units:0,demand:M.peak}); M.billAfter=calcBill({total_units:M.load,self_units:M.self,demand:M.peak});
+    M.costBase=M.billBase.total_cost; M.costAfter=M.billAfter.total_cost; M.avoided=M.costBase-M.costAfter; A.costBase+=M.costBase; A.avoided+=M.avoided;
+    months.push(M);
+  }
+  const exportRev=A.exp*S.solar.exportRate, net=A.avoided+exportRev-om;
+  return {...A,months,kwp,yield:Y,capex,om,exportRev,net,payback:net>0?capex/net:null,
+    selfRatio:A.pv>0?A.self/A.pv*100:0,fraction:A.load>0?A.self/A.load*100:0,avgRate:(S.tariff.base+S.tariff.ft)*(1+S.tariff.vat),
+    co2Base:A.load*efTotal(),co2After:A.imp*efTotal(),co2Avoided:A.self*S.ef.grid,s2After:A.imp*S.ef.grid,s3After:A.imp*S.ef.scope3};
+}
+const maxRoofKwp=()=>Math.floor(S.solar.roof/S.solar.m2PerKwp);
+function eqMonthKwh(e){if(e.meteredMonth)return e.meteredMonth;if(e.rated&&e.hours)return e.rated*e.hours*(e.lf??1)*30;return null;}
+function refrigKwhMonth(){return ['C01','C02','C03','CD1'].reduce((a,id)=>a+eqMonthKwh(EQ[id]),0);}
+function roomKwhMonth(id){const r=EQ[id];const w=x=>(35-x.setT)*x.vol;const share=w(r)/(w(EQ.RA)+w(EQ.RB));return share*refrigKwhMonth()+eqMonthKwh(EQ[id==='RA'?'EA':'EB']);}
+function refrigScope1(){const g=REFRIGERANTS[S.refrig.type];return g==null?null:S.refrig.leakKg*g;}
+
+function sampleBills(){
+  let seed=7;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280;};
+  const base=simulate({kwp:0}); const out=[];
+  for(const y of [2568,2569]) for(let m=0;m<12;m++){
+    const g=(y===2569?1.025:1)*(0.97+rnd()*0.06), M=base.months[m];
+    out.push({year:y,month:m+1,kwh:Math.round(M.load*g),total:Math.round(calcBill({total_units:M.load*g,self_units:0,demand:M.peak}).total_cost),peak:Math.round(M.peak*(0.98+rnd()*0.04)),tonnes:Math.round(820*LOAD_MF[m]*(0.95+rnd()*0.1)),quality:'Sample'});
+  }
+  return out;
+}
+const bills=()=>S.bills||sampleBills();
+let SIM=simulate();
+
+/* ---------- charts ---------- */
+Chart.defaults.font.family="'IBM Plex Sans Thai',system-ui,sans-serif";
+Chart.defaults.font.size=13; Chart.defaults.color='#5B6B82'; Chart.defaults.borderColor='#EEF2F7';
+const C={ink:'#0F1E3A',inkA:'rgba(14,165,233,.08)',sun:'#F59E0B',sunA:'rgba(250,204,21,.45)',chill:'#0EA5E9',pink:'#F43F5E',warn:'#F59E0B',muted:'#CBD5E1',grid:'#EEF2F7'};
+// vertical gradient fill for a chart area
+const vgrad=(top,bottom)=>c=>{const {ctx,chartArea:a}=c.chart;if(!a)return top;const g=ctx.createLinearGradient(0,a.top,0,a.bottom);g.addColorStop(0,top);g.addColorStop(1,bottom);return g;};
+const charts={};
+function mk(id,cfg){charts[id]?.destroy();const c=document.getElementById(id);if(!c)return;charts[id]=new Chart(c,cfg);}
+const baseOpts=(extra={})=>merge({responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+  plugins:{legend:{position:'top',align:'start',labels:{usePointStyle:true,pointStyle:'circle',boxWidth:8,boxHeight:8,padding:16,color:'#0F1E3A',font:{size:13}}},
+    tooltip:{backgroundColor:'#0F1E3A',padding:12,titleFont:{size:14,weight:'600'},bodyFont:{size:13},boxPadding:4,cornerRadius:10}},
+  scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkipPadding:12,font:{family:"'IBM Plex Mono','IBM Plex Sans Thai',monospace",size:11.5},color:'#6B7487'}},y:{beginAtZero:true,border:{display:false},ticks:{padding:8,font:{family:"'IBM Plex Mono',monospace",size:11.5},color:'#6B7487'}}}},extra);
+
+/* ---------- views ---------- */
+const TITLES={overview:'ภาพรวม',factory:'โรงงาน 3D',plan:'แปลนโรงงาน',solar:'วางแผนโซลาร์เซลล์ (Solar PV Planner)',bills:'ค่าไฟและคาร์บอน',recs:'คำแนะนำและจำลองมาตรการ (What-if)',report:'รายงานและตั้งค่า'};
+let current='overview';
+function go(v){if(!TITLES[v])v='overview';current=v;$$('.view').forEach(s=>s.classList.toggle('on',s.dataset.view===v));$$('.rail .nav').forEach(b=>{if(b.dataset.go===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});$('#viewTitle').textContent=TITLES[v];if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);render(v);}
+function render(v=current){({overview:renderOverview,factory:renderFactory,plan:renderPlan,solar:renderSolar,bills:renderBills,recs:renderRecs,report:renderReport})[v]?.();}
+$$('.rail .nav').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
+
+/* data binding */
+const getPath=(o,p)=>p.split('.').reduce((a,k)=>a?.[k],o);
+function setPath(o,p,v){const ks=p.split('.');const last=ks.pop();ks.reduce((a,k)=>a[k],o)[last]=v;}
+function syncBound(except){$$('[data-bind]').forEach(el=>{if(el===except)return;const v=getPath(S,el.dataset.bind);if(v!=null&&el.value!==String(v))el.value=v;});}
+document.addEventListener('input',e=>{
+  const p=e.target.dataset?.bind;if(!p)return;
+  const isNum=e.target.type==='number'||e.target.type==='range';
+  const v=isNum?parseFloat(e.target.value):e.target.value;
+  if(isNum&&(!isFinite(v)||v<0))return;
+  setPath(S,p,v);save();SIM=simulate();syncBound(e.target);
+  if(p==='solar.kwp'){F3.rebuildPV?.();F3.simRefresh?.();}
+  render();
+});
+
+/* OVERVIEW */
+function renderOverview(){
+  const m=S.month,M=SIM.months[m];
+  $('#heroHead').textContent=`โซลาร์ ${fmt(SIM.kwp)} kWp จ่ายแทนไฟจากกริดได้ ${fmt(M.self/M.load*100,1)}% ของโหลดโรงงานในเดือน${MONTHS_FULL[m]}`;
+  $('#heroSub').textContent=SIM.selfRatio>=95
+    ?`โหลดช่วงกลางวันสูงกว่ากำลังผลิตเกือบทุกชั่วโมง ไฟโซลาร์จึงถูกใช้เองเกือบทั้งหมด (${fmt(SIM.selfRatio,1)}% ทั้งปี) ลดการซื้อไฟได้ ~${fmt(SIM.self/1000)} MWh และหลีกเลี่ยง ~${fmt(SIM.co2Avoided/1000,1)} tCO₂e ต่อปี`
+    :`ไฟโซลาร์บางส่วนเกินโหลดในช่วงเที่ยง ใช้เองได้ ${fmt(SIM.selfRatio,1)}% ของที่ผลิต ส่วนเกิน ~${fmt(SIM.exp/1000)} MWh/ปี ไม่นับเป็นเงินประหยัดหากไม่มีสัญญาขายไฟ`;
+  const sel=$('#monthSel'); if(!sel.options.length){MONTHS_FULL.forEach((n,i)=>sel.add(new Option(n,i)));sel.addEventListener('change',()=>{S.month=+sel.value;save();renderOverview();});}
+  sel.value=m;
+  const H=M.hourly, labels=H.map((_,h)=>String(h).padStart(2,'0')+':00');
+  const pk=H.reduce((a,x,i)=>x.L>H[a].L?i:a,0), sp=H.reduce((a,x,i)=>x.sc>H[a].sc?i:a,0);
+  $('#readHourly').textContent=`ใช้ไฟสูงสุดตอน ${labels[pk]} (~${fmt(H[pk].L)} kW) ช่วงที่อากาศร้อน ${fmt(H[pk].T,1)} °C ส่วนโซลาร์ช่วยจ่ายมากสุดตอน ${labels[sp]} (~${fmt(H[sp].sc)} kW)`;
+  mk('chHourly',{type:'line',data:{labels,datasets:[
+    {label:'ไฟที่โรงงานใช้ (kW)',data:H.map(x=>x.L),borderColor:'#0EA5E9',backgroundColor:vgrad('rgba(14,165,233,.28)','rgba(14,165,233,0)'),fill:'origin',borderWidth:3,pointRadius:0,pointHoverRadius:5,tension:.35,order:2},
+    {label:'โซลาร์ช่วยจ่าย (kW)',data:H.map(x=>x.sc),borderColor:'#F59E0B',backgroundColor:vgrad('rgba(250,204,21,.75)','rgba(251,146,60,.15)'),fill:'origin',borderWidth:2.5,pointRadius:0,pointHoverRadius:5,tension:.35,order:1}
+  ]},options:baseOpts({scales:{y:{title:{display:true,text:'กิโลวัตต์ (kW)'}},x:{ticks:{callback:(v,i)=>i%3===0?labels[i]:''}}},
+    plugins:{tooltip:{callbacks:{label:c=>` ${c.dataset.label.replace(' (kW)','')}: ${fmt(c.parsed.y)} kW`,footer:it=>{const x=H[it[0].dataIndex];return `ซื้อจากกริด ${fmt(x.L-x.sc)} kW\nอุณหภูมิภายนอก ${fmt(x.T,1)} °C`;}}}}})});
+  const st=[
+    ['ซื้อไฟจากกริด เดือนนี้',fmt(M.imp/1000,1),'MWh',`ก่อนติดโซลาร์ ${fmt(M.load/1000,1)} MWh`],
+    ['ค่าไฟเดือนนี้ (รวม VAT)','~'+fmt(M.costAfter/1e3),'พันบาท',`ลดลง ~${fmt(M.avoided/1e3)} พันบาท จากโซลาร์`],
+    ['CO₂ จากไฟฟ้า เดือนนี้ (Scope 2+3)',fmt(M.billAfter.total_carbon/1000,1),'tCO₂e',`ลดได้ ~${fmt(M.billAfter.carbon_saved/1000,1)} tCO₂e จากโซลาร์`],
+    ['คืนทุนโซลาร์',SIM.payback?'~'+fmt(SIM.payback,1):'–',SIM.payback?'ปี':'',`ประหยัดสุทธิ ~${fmt(SIM.net/1e3)} พันบาท/ปี`,'key']];
+  $('#stats').innerHTML=st.map(([a,b,c,p,cl])=>`<div class="stat ${cl||''}"><dt>${a}</dt><dd>${b}<small>${c}</small></dd><p>${p}</p></div>`).join('');
+  $('#factsTitle').textContent=`รายละเอียด${MONTHS_FULL[m]}`;
+  const k=[['การใช้ไฟทั้งหมด',fmt(M.load)+' kWh'],['Peak demand',fmt(M.peak)+' kW'],['โซลาร์ผลิตได้ (จำลอง)',fmt(M.pv)+' kWh'],['โซลาร์ที่ใช้เอง',fmt(M.self)+' kWh'],['สัดส่วนโหลดจากโซลาร์',fmt(M.self/M.load*100,1)+'%']];
+  $('#kpis').innerHTML=k.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+  const B=bills();
+  const mx=B.reduce((a,b)=>b.kwh>a.kwh?b:a,B[0]), lastY=B.at(-1).year;
+  $('#readMonthly').textContent=`เดือนที่ใช้ไฟมากสุดคือ ${MONTHS[mx.month-1]} ${mx.year} (${fmt(mx.kwh/1000)} MWh, ~${fmt(mx.total/1e6,2)} ล้านบาท) หน้าร้อนใช้ไฟมากกว่าหน้าหนาว`;
+  mk('chMonthly',{type:'bar',data:{labels:B.map(b=>`${MONTHS[b.month-1]} ${String(b.year).slice(2)}`),datasets:[
+    {label:`ปี ${lastY}`,data:B.map(b=>b.year===lastY?b.kwh/1000:null),backgroundColor:vgrad('#0EA5E9','#10B981'),borderRadius:5,grouped:false},
+    {label:`ปีก่อนหน้า`,data:B.map(b=>b.year!==lastY?b.kwh/1000:null),backgroundColor:C.muted,borderRadius:5,grouped:false}]},
+    options:baseOpts({interaction:{mode:'nearest',intersect:true},scales:{y:{title:{display:true,text:'MWh ต่อเดือน'}}},plugins:{tooltip:{callbacks:{label:c=>{const b=B[c.dataIndex];return [` ใช้ไฟ ${fmt(b.kwh)} kWh`,` ค่าไฟ ~${fmt(b.total)} บาท`];}}}}})});
+  $('#billSrcNote').textContent=S.bills?'ข้อมูลบิลที่นำเข้าจากไฟล์ CSV':'ข้อมูลตัวอย่างจำลอง 24 เดือน (รวม VAT 7%)';
+  $('#readCompare').textContent=`ติดโซลาร์ ${fmt(SIM.kwp)} kWp แล้ว ซื้อไฟจากกริดลดลง ~${fmt(SIM.self/SIM.load*100,1)}% หรือ ~${fmt(SIM.self/1000)} MWh ต่อปี`;
+  const rows=[['ก่อนติดโซลาร์',SIM.load,''],[`หลังติด ${fmt(SIM.kwp)} kWp`,SIM.imp,'g'],['ส่วนที่โซลาร์ช่วยลด',SIM.self,'s']];
+  $('#cmp').innerHTML=rows.map(([n,v,c])=>`<div><span>${n}<b>${fmt(v/1000)} MWh</b></span><i class="${c}" style="width:${v/SIM.load*100}%"></i></div>`).join('');
+}
+
+/* EQUIPMENT DETAIL */
+const QL={Measured:'Measured: วัดจริง',Estimated:'Estimated: ประมาณการ',Sample:'Sample: ข้อมูลตัวอย่าง',Imported:'Imported: นำเข้า'};
+const ST={normal:'ปกติ (ตามข้อมูลล่าสุด)',attention:'ควรตรวจสอบ',offline:'ไม่มีข้อมูลล่าสุด ไม่ได้แปลว่าเครื่องเสีย'};
+const qchip=q=>`<span class="q q-${q}">${QL[q]||q}</span>`;
+function equipRows(e){
+  const rows=[], sec=t=>rows.push(['§',t]), r=(a,b)=>rows.push([a,b]);
+  const rate=SIM.avgRate, ef=S.ef.grid;
+  r('Asset ID',e.id); r('ประเภท',e.type+(e.sub?` (${e.sub})`:'')); r('ตำแหน่ง',e.loc);
+  if(e.type==='Compressor'||e.type==='Condenser'||e.type==='Evaporator'){
+    const mk=eqMonthKwh(e);
+    r('ยี่ห้อ / รุ่น','ไม่ระบุ (ข้อมูลตัวอย่าง)'); if(e.year)r('ปีติดตั้ง','พ.ศ. '+e.year);
+    sec('พลังงาน');
+    r('Rated power',fmt(e.rated)+' kW'); r('Measured power',e.measured?fmt(e.measured,1)+' kW':'ไม่มีการวัด');
+    r('ชั่วโมงเดินเครื่อง',`${e.hours} ชม./วัน, ~${fmt(e.hours*365)} ชม./ปี`);
+    r('Load factor',e.lf!=null?fmt(e.lf*100)+'% (สมมติฐาน)':e.measured?fmt(e.measured/e.rated*100)+'% (จากค่าวัด)':'–');
+    r(e.meteredMonth?'Metered energy':'Estimated energy',`${e.meteredMonth?'':'~'}${fmt(mk)} kWh/เดือน, ${e.meteredMonth?'':'~'}${fmt(mk*12)} kWh/ปี`);
+    if(!e.meteredMonth)r('วิธีคำนวณ',`${e.rated} kW × ${e.hours} ชม. × ${e.lf} × 30 วัน (ความไม่แน่นอน ±20% หรือมากกว่า)`);
+    r('ค่าไฟโดยประมาณ',`~${fmt(mk*rate)} บาท/เดือน, ~${fmt(mk*12*rate)} บาท/ปี`);
+    r('GHG จากไฟฟ้า',`~${fmt(mk*12*ef)} kgCO₂e/ปี (ก่อนหักโซลาร์)`);
+    if(e.type==='Compressor'){
+      sec('ระบบทำความเย็น');
+      r('อุณหภูมิภายนอก',`${fmt(amb(S.month,14),1)} °C (14:00, เดือน${MONTHS_FULL[S.month]})`);
+      r('Suction / Discharge',e.sensor?`${e.sensor.suction} / ${e.sensor.discharge}`:'ไม่มี sensor ที่เชื่อถือได้');
+      r('Setpoint (แสดงเท่านั้น)',e.setpoint);
+      r('สารทำความเย็น',`${S.refrig.type} (วงจรหลัก ~${S.refrig.chargeKg} kg)`);
+      r('การรั่วของสารทำความเย็น','บันทึกระดับวงจร ไม่จัดสรรให้คอมเพรสเซอร์รายตัว ดูหน้าค่าไฟและคาร์บอน');
+    }
+  } else if(e.type==='Cold Room'){
+    const mk=roomKwhMonth(e.id), sec_=mk*12/e.vol, [lo,hi]=SEC_BENCH[e.sub];
+    sec('อุณหภูมิ'); r('Setpoint สินค้า (แสดงเท่านั้น)',fmt(e.setT,1)+' °C'); r('อุณหภูมิห้องล่าสุด',fmt(e.roomT,1)+' °C'); r('ปริมาตร',fmt(e.vol)+' m³');
+    sec('พลังงานที่จัดสรร'); r('พลังงาน',`~${fmt(mk)} kWh/เดือน (จัดสรร ไม่ใช่ค่าวัด)`); r('ค่าไฟ',`~${fmt(mk*rate)} บาท/เดือน`); r('GHG จากไฟฟ้า',`~${fmt(mk*12*ef)} kgCO₂e/ปี`);
+    r('SEC',`~${fmt(sec_)} kWh/m³·ปี เทียบช่วงห้อง ${e.sub} ในไทย ${lo}–${hi} (Energy Reports 2022)`);
+  } else if(e.type==='Solar PV Array'){
+    sec('ผลจำลอง'); r('ขนาดระบบ',fmt(SIM.kwp)+' kWp'); r('ผลิตได้',`~${fmt(SIM.pv)} kWh/ปี`); r('ใช้เองในโรงงาน',`~${fmt(SIM.self)} kWh/ปี (${fmt(SIM.selfRatio,1)}%)`); r('ส่งออก',`~${fmt(SIM.exp)} kWh/ปี`); r('CO₂e ที่หลีกเลี่ยงได้',`~${fmt(SIM.co2Avoided/1000,1)} tCO₂e/ปี`);
+  } else if(e.type==='Solar Inverter'){
+    sec('ผลจำลอง'); r('ขนาดอินเวอร์เตอร์',`~${fmt(SIM.kwp/1.15)} kW (DC/AC ratio 1.15, สมมติฐาน)`); r('พลังงานจ่ายออก',`~${fmt(SIM.pv)} kWh/ปี`);
+  } else if(e.id==='MM'){
+    sec('ค่ามิเตอร์'); const M=SIM.months[S.month]; r('การใช้ไฟเดือนนี้',fmt(M.load)+' kWh'); r('Peak demand',fmt(M.peak)+' kW'); r('ซื้อจากกริดหลังโซลาร์ (จำลอง)',fmt(M.imp)+' kWh');
+  } else if(e.id==='SM'){
+    sec('ค่ามิเตอร์'); r('วัดอุปกรณ์','Compressor 01'); r('พลังงาน',fmt(EQ.C01.meteredMonth)+' kWh/เดือน');
+  }
+  sec('ที่มาของข้อมูล'); r('อ่านค่าล่าสุด','19 ธ.ค. 2569 08:00'); r('แหล่งข้อมูล',e.source||'–'); r('ความน่าเชื่อถือ',qchip(e.quality));
+  return rows;
+}
+function openEquip(id,{focus=false}={}){
+  const e=EQ[id]; if(!e)return;
+  $('#dTitle').textContent=e.name;
+  const rows=equipRows(e);
+  $('#dBody').innerHTML=`<div class="status-line"><i class="dot ${e.status}"></i>${ST[e.status]}</div>${e.note?`<p class="small muted" style="margin:6px 0 10px">${esc(e.note)}</p>`:''}
+  <table class="kv">${rows.map(([a,b])=>a==='§'?`<tr class="sec"><th colspan="2">${b}</th></tr>`:`<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>
+  <div class="row" style="margin-top:16px"><button class="btn" data-goto3d="${id}">ดูใน 3D</button><button class="btn" data-gotoplan="${id}">ดูบนแปลน</button></div>`;
+  openDrawer('drawer');
+  F3.highlight?.(id, focus);
+  $$('.elist button').forEach(b=>b.classList.toggle('sel',b.dataset.eq===id));
+}
+function openDrawer(id){$$('.drawer').forEach(d=>{const on=d.id===id;d.classList.toggle('open',on);d.setAttribute('aria-hidden',!on);});}
+function closeDrawer(id){$('#'+id).classList.remove('open');$('#'+id).setAttribute('aria-hidden','true');if(id==='drawer')F3.highlight?.(null);}
+document.addEventListener('click',e=>{
+  const c=e.target.closest('[data-close]');if(c)closeDrawer(c.dataset.close);
+  const g=e.target.closest('[data-goto3d]');if(g){go('factory');setTimeout(()=>openEquip(g.dataset.goto3d,{focus:true}),60);}
+  const p=e.target.closest('[data-gotoplan]');if(p){const m=S.markers.find(x=>x.eq===p.dataset.gotoplan);go('plan');if(m){P.sel=m.id;renderPlan();}else toast('อุปกรณ์นี้ยังไม่ได้วางบนแปลน');}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDrawer('drawer');closeDrawer('askDrawer');}});
+
+/* FACTORY 3D */
+const F3={};
+function renderFactory(){
+  $('#equipList').innerHTML='<div class="leg"><span><i class="dot normal"></i>ปกติ</span><span><i class="dot attention"></i>ควรตรวจสอบ</span><span><i class="dot offline"></i>ไม่มีข้อมูลล่าสุด</span></div>'+['Compressor','Condenser','Evaporator','Cold Room','Solar PV Array','Solar Inverter','Meter'].map(t=>{
+    const list=EQUIP.filter(e=>e.type===t);
+    return list.map(e=>`<button data-eq="${e.id}"><i class="dot ${e.status}"></i><span class="grow">${esc(e.name)}</span>${qchip(e.quality)}</button>`).join('');
+  }).join('');
+  $$('#equipList button').forEach(b=>b.addEventListener('click',()=>openEquip(b.dataset.eq,{focus:true})));
+  const kr=$('.simbar [data-bind="solar.kwp"]'); kr.max=Math.max(50,Math.min(400,maxRoofKwp())); kr.value=S.solar.kwp;
+  $('#simKwpOut').textContent=fmt(S.solar.kwp)+' kWp';
+  init3D(); F3.simRefresh?.();
+}
+function init3D(){
+  if(F3.ready)return; F3.ready=true;
+  const el=$('#viewer');
+  let renderer;
+  try{renderer=new THREE.WebGLRenderer({antialias:true});}catch{$('#load3d').textContent='เบราว์เซอร์นี้แสดง 3D (WebGL) ไม่ได้';return;}
+  $('#load3d')?.remove();
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.0; renderer.outputColorSpace=THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  el.prepend(renderer.domElement);
+  const labelR=new CSS2DRenderer(); labelR.domElement.className='lbl-layer'; el.appendChild(labelR.domElement);
+
+  /* textures drawn on canvas: no image files needed */
+  const tex=(draw,w,h,rx=1,ry=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;};
+  let seed=11; const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  const speck=(base,dots,n,a)=>(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);g.globalAlpha=a;for(let i=0;i<n;i++){g.fillStyle=dots[i%dots.length];g.fillRect(rnd()*w,rnd()*h,2,2);}g.globalAlpha=1;};
+  const panelTex=(rx)=>tex((g,w,h)=>{g.fillStyle='#F3F6F9';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=32){g.fillStyle='#D3DAE2';g.fillRect(x,0,3,h);g.fillStyle='#FFFFFF';g.fillRect(x+3,0,1,h);}},256,32,rx,1);
+  const T={
+    sky:tex((g,w,h)=>{const gr=g.createLinearGradient(0,0,0,h);gr.addColorStop(0,'#AFC9DF');gr.addColorStop(.6,'#DCE7F0');gr.addColorStop(1,'#EDF2F6');g.fillStyle=gr;g.fillRect(0,0,w,h);},4,256),
+    grass:tex(speck('#A7BC9A',['#93AB86','#B9CCAB','#8FA582'],5000,.7),256,256,60,45),
+    concrete:tex(speck('#D2D8DD',['#C2C9CF','#E1E6EA'],4000,.6),256,256,14,10),
+    asphalt:tex(speck('#5B646E',['#4C555E','#6C7680'],6000,.7),256,256,60,2),
+    door:tex((g,w,h)=>{g.fillStyle='#BCC6D0';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=8){g.fillStyle='#98A4B1';g.fillRect(0,y,w,2);}},64,128),
+    louvre:tex((g,w,h)=>{g.fillStyle='#8B97A4';g.fillRect(0,0,w,h);for(let y=0;y<h;y+=10){g.fillStyle='#3A4656';g.fillRect(0,y,w,5);}},64,128),
+    block:tex((g,w,h)=>{g.fillStyle='#E4E8EC';g.fillRect(0,0,w,h);g.strokeStyle='#C7CED5';g.lineWidth=2;for(let y=0;y<h;y+=32){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();for(let x=(y/32%2)*32;x<w;x+=64){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+32);g.stroke();}}},256,256,3,1.5),
+    fins:tex((g,w,h)=>{g.fillStyle='#9AA7B5';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=4){g.fillStyle='#6E7C8C';g.fillRect(x,0,1,h);}},128,32,6,1),
+    pv:tex((g,w,h)=>{g.fillStyle='#C9D1D9';g.fillRect(0,0,w,h);g.fillStyle='#132A4F';g.fillRect(3,3,w-6,h-6);g.strokeStyle='#2E4D7E';g.lineWidth=1;for(let i=1;i<10;i++){const x=3+i*(w-6)/10;g.beginPath();g.moveTo(x,3);g.lineTo(x,h-3);g.stroke();}for(let i=1;i<6;i++){const y=3+i*(h-6)/6;g.beginPath();g.moveTo(3,y);g.lineTo(w-3,y);g.stroke();}},160,96),
+  };
+  T.sky.wrapS=T.sky.wrapT=THREE.ClampToEdgeWrapping;
+
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0xBFD3EA); scene.fog=new THREE.Fog(0xDCE7F0,170,360);
+  const pmrem=new THREE.PMREMGenerator(renderer); scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+  const camera=new THREE.PerspectiveCamera(32,1,0.5,900);
+  const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.maxPolarAngle=Math.PI*0.47; controls.minDistance=8; controls.maxDistance=230;
+  const hemi=new THREE.HemisphereLight(0xE3EEF8,0x8E9C88,0.55); scene.add(hemi);
+  const sun=new THREE.DirectionalLight(0xFFF3E2,2.3); sun.position.set(-45,80,-25); sun.castShadow=true; sun.shadow.mapSize.set(4096,4096);
+  Object.assign(sun.shadow.camera,{left:-70,right:70,top:60,bottom:-60,near:10,far:260}); sun.shadow.bias=-0.0003; sun.shadow.normalBias=0.03; scene.add(sun);
+
+  const M=(color,o={})=>new THREE.MeshStandardMaterial({color,roughness:.72,metalness:.05,envMapIntensity:.55,...o});
+  const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d), RB=(w,h,d,r=.12)=>new RoundedBoxGeometry(w,h,d,3,r), CY=(r,h,s=24)=>new THREE.CylinderGeometry(r,r,h,s);
+  const add=(geo,mat,x,y,z,parent=scene,cast=true)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m;};
+  const plane=(w,h,mat,x,y,z,rx=-Math.PI/2,ry=0,parent=scene)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);m.position.set(x,y,z);m.rotation.set(rx,ry,0);m.receiveShadow=true;parent.add(m);return m;};
+  const ring=(w,d,h,t,mat,y)=>{add(B(w,h,t),mat,0,y,-d/2);add(B(w,h,t),mat,0,y,d/2);add(B(t,h,d),mat,-w/2,y,0);add(B(t,h,d),mat,w/2,y,0);};
+
+  /* site */
+  plane(420,320,M(0xFFFFFF,{map:T.grass,roughness:1}),0,0,0);
+  plane(86,54,M(0xFFFFFF,{map:T.concrete,roughness:.95}),0,.02,10);
+  plane(420,12,M(0xFFFFFF,{map:T.asphalt,roughness:.95}),0,.03,43);
+  const white=M(0xF5F7F9,{roughness:.6});
+  for(let x=-200;x<200;x+=8)plane(3.5,.25,white,x,.05,43);
+  for(const x of [-12,-4,4,12])plane(.18,13,white,x,.05,26);
+  const trunk=M(0x6B5544),leaf=M(0x6F8E68,{flatShading:true,roughness:.9}),leaf2=M(0x5F7F5B,{flatShading:true,roughness:.9});
+  [[-48,-14],[-50,2],[-47,20],[-44,34],[48,-14],[50,4],[47,22],[44,34],[-30,-22],[-14,-23],[4,-24],[20,-22],[36,-21],[-60,30],[60,-2]].forEach(([x,z],i)=>{
+    const s=.8+((i*37)%10)/20; add(CY(.25*s,2.4*s,8),trunk,x,1.2*s,z); const c=add(new THREE.IcosahedronGeometry(2.1*s,0),i%2?leaf:leaf2,x,3.6*s,z); c.rotation.y=i;});
+
+  /* cold storage building (insulated panels) */
+  const wallL=M(0xFFFFFF,{map:panelTex(5),transparent:true,roughness:.55});
+  const wallS=M(0xFFFFFF,{map:panelTex(3),transparent:true,roughness:.55});
+  const roofMat=M(0xCBD3DA,{transparent:true,roughness:.8});
+  add(B(40.4,1.2,24.4),M(0x3B4A5C,{roughness:.8}),0,.6,0);
+  add(B(40,8.8,.3),wallL,0,5.6,-12); add(B(40,8.8,.3),wallL,0,5.6,12);
+  add(B(.3,8.8,24),wallS,-20,5.6,0); add(B(.3,8.8,24),wallS,20,5.6,0);
+  add(B(39.6,.25,23.6),roofMat,0,10.05,0,scene,false);
+  ring(40.6,24.6,.9,.35,M(0x13243B,{roughness:.45,metalness:.2}),10.25);
+  ring(40.5,24.5,.18,.32,M(0x1E8F52,{emissive:0x0E4A2A,emissiveIntensity:.4}),9.6);
+  // dock: roller doors, shelters, canopy
+  const doorM=M(0xFFFFFF,{map:T.door,metalness:.35,roughness:.45}),shelter=M(0x1F2833,{roughness:.9});
+  for(const x of [-16,-8,0,8,16]){
+    plane(3.4,3.8,doorM,x,3.1,12.17,0); add(B(4.4,.6,.7),shelter,x,5.3,12.45); add(B(.5,4.1,.7),shelter,x-2,3.25,12.45); add(B(.5,4.1,.7),shelter,x+2,3.25,12.45);
+    add(B(.35,.45,.3),shelter,x-1.3,1.0,12.3); add(B(.35,.45,.3),shelter,x+1.3,1.0,12.3);
+  }
+  add(B(41,.3,3.4),M(0xE9EDF1,{roughness:.5}),0,6.5,13.7); add(B(41,.32,.12),M(0x13243B),0,6.5,15.4);
+  // reefer trucks at the dock
+  const trailerM=M(0xFFFFFF,{map:panelTex(3),roughness:.45}),cabM=M(0x13243B,{metalness:.3,roughness:.4}),tyre=M(0x1B1F24,{roughness:.9}),glass=M(0x2A3A4E,{metalness:.6,roughness:.15,envMapIntensity:1.2});
+  for(const x of [-8,8]){
+    const g=new THREE.Group();g.position.set(x,0,0);scene.add(g);
+    add(RB(2.5,3.2,11,.08),trailerM,0,2.9,18.2,g); add(RB(2,1.4,.5,.08),M(0xC9D1D9,{metalness:.4}),0,3.5,23.95,g);
+    add(RB(2.5,2.6,2.4,.25),cabM,0,1.95,25.6,g); plane(2.1,1.0,glass,0,2.55,26.81,0,0,g);
+    for(const z of [21.3,22.5,25.9]){for(const s of [-1,1]){const w=add(CY(.5,.4,18),tyre,s*1.1,.5,z,g);w.rotation.z=Math.PI/2;}}
+  }
+  // office with glass facade
+  const off=new THREE.Group();off.position.set(-28,0,6);scene.add(off);
+  add(RB(10,7,12,.15),M(0xE7ECF0,{roughness:.6}),0,3.5,0,off); add(B(10.4,.3,12.4),M(0x13243B,{roughness:.5}),0,7.1,0,off);
+  for(const y of [2.3,5.3]){add(B(9.2,1.7,.12),glass,0,y,6.02,off);add(B(.12,1.7,11),glass,5.02,y,0,off);}
+  add(B(3,.2,2),M(0x13243B),2,3.2,7);
+
+  /* machine room */
+  const mrM=M(0xFFFFFF,{map:T.block,transparent:true,roughness:.85}), mrRoof=M(0xBFC8D0,{transparent:true,roughness:.8});
+  add(B(12,.2,10),M(0x9AA6B2,{roughness:.9}),27,.1,-4);
+  add(B(12,6,.3),mrM,27,3,-9); add(B(12,6,.3),mrM,27,3,1); add(B(.3,6,10),mrM,33,3,-4); add(B(.3,6,10),mrM,21,3,-4);
+  add(B(12.4,.3,10.4),mrRoof,27,6.15,-4,scene,false);
+  plane(4,2.2,M(0xFFFFFF,{map:T.louvre,metalness:.3}),33.17,3.6,-4,0,Math.PI/2);
+  plane(1.3,2.4,M(0x51627A,{metalness:.3}),31.6,1.3,1.17,0);
+  // refrigerant pipe run to the cold storage roof
+  const ins=M(0xF4F6F8,{roughness:.55}),cu=M(0xB87333,{metalness:.8,roughness:.35});
+  const pipe=(a,b,r,mat)=>{const A=new THREE.Vector3(...a),Bv=new THREE.Vector3(...b),len=A.distanceTo(Bv);const m=add(CY(r,len,14),mat,0,0,0);m.position.copy(A).add(Bv).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),Bv.clone().sub(A).normalize());return m;};
+  for(const [dz,r,mat] of [[0,.24,ins],[.6,.24,ins],[1.1,.09,cu]]){const z=-8.4+dz;pipe([22,6.3,z],[22,11,z],r,mat);pipe([22,11,z],[22,11,-11.3+dz*.5],r,mat);pipe([22,11,-11.3+dz*.5],[-12,11,-11.3+dz*.5],r,mat);}
+  for(let x=-10;x<=20;x+=6)add(B(.25,.5,1.6),M(0x6F7F92),x,10.55,-11);
+
+  /* clickable equipment */
+  const clickables=[],objs={},fans=[];
+  function register(id,obj){obj.traverse(o=>{if(o.isMesh){o.userData.eq=id;clickables.push(o);}});objs[id]=obj;if(!obj.parent)scene.add(obj);}
+  const steel=M(0x8D9AA8,{metalness:.6,roughness:.35}),blue=M(0x2F6FA0,{metalness:.35,roughness:.4}),dark=M(0x2B3746,{roughness:.7});
+  for(const id of ['C01','C02','C03']){const e=EQ[id];const g=new THREE.Group();g.position.set(e.pos[0],.2,e.pos[2]);
+    add(B(2.8,.3,4.2),dark,0,.15,0,g); add(RB(2,1.5,2.2,.15),steel,0,1.05,-.7,g);
+    const mot=add(CY(.62,1.8),blue,0,.95,1.15,g); mot.rotation.x=Math.PI/2; const cap=add(CY(.5,.12),dark,0,.95,2.1,g); cap.rotation.x=Math.PI/2;
+    add(CY(.34,1.9),steel,.95,1.2,-1.65,g); add(CY(.13,4.2),ins,-.7,3.4,-1.6,g); add(RB(.6,.9,.25,.04),M(0xE9EDF1),-1.15,.95,1.2,g);
+    register(id,g);}
+  {const e=EQ.CD1;const g=new THREE.Group();g.position.set(e.pos[0],6.3,e.pos[2]);
+    add(RB(9,1.7,3.6,.08),M(0xB7C1CB,{metalness:.45,roughness:.45}),0,1.05,0,g);
+    const fin=M(0xFFFFFF,{map:T.fins,metalness:.4});plane(8.6,1.3,fin,0,1.0,1.81,0,0,g);plane(8.6,1.3,fin,0,1.0,-1.81,0,Math.PI,g);
+    for(const x of [-4,4])for(const z of [-1.5,1.5])add(B(.15,.3,.15),dark,x,.1,z,g);
+    // each fan sits fully above the casing inside its own short shroud
+    const shroudM=M(0x4A5868,{metalness:.4,roughness:.5,side:THREE.DoubleSide});
+    for(let i=-1;i<=1;i++){
+      add(new THREE.CylinderGeometry(1.2,1.2,.45,40,1,true),shroudM,i*2.9,2.12,0,g);
+      const r=add(new THREE.TorusGeometry(1.2,.07,8,40),dark,i*2.9,2.35,0,g);r.rotation.x=Math.PI/2;
+      const bl=new THREE.Group();bl.position.set(i*2.9,2.18,0);g.add(bl);
+      for(let k=0;k<3;k++){const b=add(B(2.1,.03,.36),M(0x3A4656,{metalness:.3}),0,0,0,bl);b.rotation.y=k*Math.PI/3;}
+      add(CY(.22,.2),dark,0,0,0,bl);fans.push(bl);
+      const grill=add(new THREE.RingGeometry(.25,1.18,40,1),M(0x1F2833,{transparent:true,opacity:.35,side:THREE.DoubleSide}),i*2.9,2.34,0,g,false);grill.rotation.x=-Math.PI/2;}
+    register('CD1',g);}
+  for(const id of ['RA','RB']){const e=EQ[id];const g=new THREE.Group();g.position.set(e.pos[0],0,e.pos[2]);
+    const v=add(B(18,7.6,20),M(id==='RA'?0x9CCBE9:0x6EA8D8,{transparent:true,opacity:.2,depthWrite:false,roughness:.15}),0,5.0,0,g,false);
+    const ed=new THREE.LineSegments(new THREE.EdgesGeometry(v.geometry),new THREE.LineBasicMaterial({color:id==='RA'?0x2F7FB5:0x1D5680,transparent:true,opacity:.7}));v.add(ed);
+    register(id,g);}
+  // pallet racking inside cold rooms (instanced; visible in see-through mode)
+  {const up=M(0x2F5F8A,{metalness:.4,roughness:.5}),beam=M(0xD6862A,{roughness:.5});const boxA=M(0xCDB48D,{roughness:.85}),boxB=M(0xE8EEF3,{roughness:.6});
+    const pal=[],ups=[],bms=[];
+    for(const cx of [-10,10])for(const rz of [-5.5,-1,3.5,7.5])for(let b=0;b<6;b++){const x=cx-6+b*2.4;for(let l=0;l<3;l++)if((b+l+rz)%5!==1)pal.push([x,1.75+l*1.9,rz,cx]);}
+    for(const cx of [-10,10])for(const rz of [-5.5,-1,3.5,7.5]){for(let b=0;b<=6;b++)for(const s of [-.55,.55])ups.push([cx-7.2+b*2.4,5.8/2+1.2,rz+s]);for(let l=0;l<3;l++)for(const s of [-.55,.55])bms.push([cx-.0,1.25+l*1.9,rz+s]);}
+    const inst=(geo,mat,arr)=>{const im=new THREE.InstancedMesh(geo,mat,arr.length);const d=new THREE.Object3D();arr.forEach((p,i)=>{d.position.set(p[0],p[1],p[2]);d.updateMatrix();im.setMatrixAt(i,d.matrix);});im.castShadow=true;im.receiveShadow=true;scene.add(im);return im;};
+    inst(B(1.9,1.3,1.0),boxA,pal.filter(p=>p[3]<0)); inst(B(1.9,1.3,1.0),boxB,pal.filter(p=>p[3]>0));
+    inst(B(.1,5.8,.1),up,ups); inst(B(14.4,.12,.08),beam,bms);}
+  for(const id of ['EA','EB']){const e=EQ[id];const g=new THREE.Group();g.position.set(e.pos[0],e.pos[1]+.8,e.pos[2]);
+    add(RB(4,1.1,1.3,.1),M(0xEEF2F6,{roughness:.4}),0,0,0,g);for(let i=-1;i<=1;i++){const f=add(CY(.42,.08),dark,i*1.2,0,.66,g);f.rotation.x=Math.PI/2;}register(id,g);}
+  {const g=new THREE.Group();g.position.set(...EQ.INV.pos);add(RB(1.2,1.4,.35,.05),M(0xF1F4F7,{roughness:.4}),0,0,0,g);add(B(.45,.22,.02),M(0x0B2A1A,{emissive:0x2BD47A,emissiveIntensity:1.2}),0,.3,.18,g);register('INV',g);}
+  for(const id of ['MM','SM']){const g=new THREE.Group();g.position.set(...EQ[id].pos);add(RB(.8,1.1,.32,.05),M(0xD7DDE3,{roughness:.5}),0,0,0,g);add(B(.4,.3,.02),M(0x13243B,{emissive:0x2F7FB5,emissiveIntensity:.5}),0,.18,.17,g);register(id,g);}
+
+  /* labels */
+  const labels={};
+  function label(key,pos,text,lod,status,onClick){const d=document.createElement('button');d.type='button';d.className='lbl';d.dataset.lod=lod;d.innerHTML=`<i class="dot ${status}"></i><span></span><em></em>`;d.querySelector('span').textContent=text;
+    d.addEventListener('pointerdown',e=>e.stopPropagation());d.addEventListener('click',e=>{e.stopPropagation();onClick();});const o=new CSS2DObject(d);o.position.set(...pos);scene.add(o);labels[key]=d;return d;}
+  const eqLabel=(id,pos,lod,text)=>label(id,pos,text||EQ[id].name,lod,EQ[id].status,()=>openEquip(id,{focus:true}));
+  eqLabel('RA',[-10,9.3,4],'all','Cold Room A (Chilled)'); eqLabel('RB',[10,9.3,4],'all','Cold Room B (Frozen)');
+  eqLabel('PV',[0,12.6,0],'all'); eqLabel('CD1',[27,9.6,-4],'all');
+  label('MR',[27,7.2,1.5],'ห้องเครื่อง (3 คอมเพรสเซอร์)','far','normal',()=>camTo('machine'));
+  eqLabel('C01',[23.5,3.4,-3.4],'near','C01'); eqLabel('C02',[27,3.4,-3.4],'near','C02'); eqLabel('C03',[30.5,3.4,-3.4],'near','C03');
+  eqLabel('INV',[29.5,2.6,1.5],'near','Inverter'); eqLabel('MM',[33.4,2.2,-2],'near','Main meter'); eqLabel('SM',[24.5,2.6,1.5],'near','Sub-meter');
+  eqLabel('EA',[-10,9,-8],'xray','Evaporator A'); eqLabel('EB',[10,9,-8],'xray','Evaporator B');
+
+  /* solar array (instanced) */
+  const pvMat=M(0xFFFFFF,{map:T.pv,roughness:.25,metalness:.35,envMapIntensity:1.1}),railM=M(0x9AA7B4,{metalness:.6,roughness:.4});
+  F3.rebuildPV=()=>{
+    if(objs.PV){scene.remove(objs.PV);objs.PV.traverse(o=>{if(o.isMesh)o.geometry.dispose();});for(let i=clickables.length-1;i>=0;i--)if(clickables[i].userData.eq==='PV')clickables.splice(i,1);}
+    const g=new THREE.Group();const n=Math.round(S.solar.kwp/0.55),cols=18,rows=Math.min(13,Math.ceil(n/cols));
+    const count=Math.min(n,cols*13);const im=new THREE.InstancedMesh(B(1.95,.045,1.02),pvMat,count);const d=new THREE.Object3D();let k=0;
+    for(let r=0;r<rows;r++){for(let c=0;c<cols&&k<count;c++,k++){d.position.set(-17.85+c*2.1,10.75,-9.4+r*1.6);d.rotation.set(.17,0,0);d.updateMatrix();im.setMatrixAt(k,d.matrix);}
+      const used=Math.min(cols,count-r*cols);if(used>0){const len=used*2.1-.15;add(B(len,.08,.08),railM,-17.85+(used-1)*1.05,10.45,-9.4+r*1.6,g);}}
+    im.castShadow=true;im.receiveShadow=true;g.add(im);g.userData.placed=count;
+    register('PV',g);
+    if(labels.PV)labels.PV.querySelector('span').textContent=`Solar PV ${fmt(S.solar.kwp)} kWp`+(count<n?' (แสดงบางส่วน)':'');
+    if(F3.sel==='PV')F3.highlight('PV');
+  };
+  F3.rebuildPV();
+
+  /* post-processing: outline for the selected item */
+  const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(1,1,{samples:4,type:THREE.HalfFloatType}));
+  composer.addPass(new RenderPass(scene,camera));
+  const outline=new OutlinePass(new THREE.Vector2(1,1),scene,camera);
+  Object.assign(outline,{edgeStrength:6,edgeGlow:.5,edgeThickness:1.8}); outline.visibleEdgeColor.set('#3BE08A'); outline.hiddenEdgeColor.set('#1E8F52');
+  composer.addPass(outline); composer.addPass(new OutputPass());
+
+  /* see-through mode */
+  const xrayMats=[wallL,wallS,roofMat,mrM,mrRoof];
+  const setXray=on=>{F3.xray=on;xrayMats.forEach(m=>{m.opacity=on?((m===roofMat||m===mrRoof)?.06:.12):1;m.depthWrite=!on;m.needsUpdate=true;});el.classList.toggle('xray',on);$('#btnXray').setAttribute('aria-pressed',on);};
+  setXray(false);
+  $('#btnXray').addEventListener('click',()=>setXray(!F3.xray));
+  $('#btnLabels').addEventListener('click',e=>{const off=el.classList.toggle('labels-off');e.currentTarget.setAttribute('aria-pressed',!off);});
+
+  /* camera */
+  const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const CAMS={home:[V(50,33,60),V(4,4,4)],machine:[V(44,16,22),V(27,2,-4)],roof:[V(28,46,44),V(0,10,0)],rooms:[V(2,36,50),V(0,3,0)]};
+  let tw=null;
+  const flyTo=(pos,target)=>{if(reduceMotion){camera.position.copy(pos);controls.target.copy(target);return;}tw={t0:performance.now(),p0:camera.position.clone(),q0:controls.target.clone(),p1:pos,q1:target};};
+  const camTo=k=>{const [p,t]=CAMS[k];flyTo(p.clone(),t.clone());if(k==='rooms'||k==='machine')setXray(true);if(k==='home')setXray(false);$$('[data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===k));};
+  camera.position.copy(CAMS.home[0]); controls.target.copy(CAMS.home[1]);
+  $$('[data-cam]').forEach(b=>b.addEventListener('click',()=>{camTo(b.dataset.cam);if(b.dataset.cam==='home')closeDrawer('drawer');}));
+  const INTERIOR=new Set(['C01','C02','C03','RA','RB','EA','EB']);
+  F3.highlight=(id,focus)=>{
+    outline.selectedObjects=id&&objs[id]?[objs[id]]:[];
+    Object.entries(labels).forEach(([k,d])=>d.classList.toggle('sel',k===id));
+    F3.sel=id;
+    if(id&&focus&&objs[id]){if(INTERIOR.has(id)&&!F3.xray)setXray(true);
+      const b=new THREE.Box3().setFromObject(objs[id]),c=b.getCenter(V(0,0,0)),size=b.getSize(V(0,0,0)).length();
+      const dir=camera.position.clone().sub(controls.target).normalize();flyTo(c.clone().add(dir.multiplyScalar(Math.max(12,size*1.6))),c);}
+  };
+
+  /* picking + hover */
+  const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=$('#tip');let down=null,hoverId=null;
+  const pick=ev=>{const r=renderer.domElement.getBoundingClientRect();ptr.set((ev.clientX-r.left)/r.width*2-1,-(ev.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);const h=ray.intersectObjects(clickables,false)[0];return h?h.object.userData.eq:null;};
+  renderer.domElement.addEventListener('pointerdown',ev=>{down=[ev.clientX,ev.clientY];});
+  renderer.domElement.addEventListener('pointerup',ev=>{if(!down)return;const moved=Math.hypot(ev.clientX-down[0],ev.clientY-down[1]);down=null;if(moved>5||ev.button!==0)return;const id=pick(ev);if(id)openEquip(id);else closeDrawer('drawer');});
+  renderer.domElement.addEventListener('pointermove',ev=>{if(down)return;const id=pick(ev);if(id!==hoverId){hoverId=id;renderer.domElement.style.cursor=id?'pointer':'grab';}
+    if(id){const r=el.getBoundingClientRect();tip.style.display='block';tip.style.left=(ev.clientX-r.left)+'px';tip.style.top=(ev.clientY-r.top)+'px';tip.textContent=EQ[id].name+(id==='PV'?` (${fmt(S.solar.kwp)} kWp)`:'');}else tip.style.display='none';});
+  renderer.domElement.addEventListener('pointerleave',()=>tip.style.display='none');
+  // fullscreen, with an in-page fallback where the frame refuses real fullscreen (e.g. inside an artifact viewer)
+  const fullBtn=$('#btnFull');
+  const syncFull=()=>{const on=!!document.fullscreenElement||el.classList.contains('max');fullBtn.textContent=on?'ออกจากเต็มจอ':'เต็มจอ';fullBtn.setAttribute('aria-pressed',on);};
+  fullBtn.addEventListener('click',async()=>{
+    if(document.fullscreenElement){await document.exitFullscreen().catch(()=>{});return;}
+    if(el.classList.contains('max')){el.classList.remove('max');syncFull();return;}
+    try{await el.requestFullscreen();}catch{el.classList.add('max');syncFull();}
+  });
+  document.addEventListener('fullscreenchange',syncFull);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&el.classList.contains('max')){el.classList.remove('max');syncFull();}});
+
+  /* ---- time simulation + simulated controls (no command ever reaches real equipment) ---- */
+  const now=new Date(); const SIMS={t:now.getHours()+Math.floor(now.getMinutes()/15)/4,playing:false,speed:1,temp:0};
+  const CTL0={on:{C01:true,C02:true,C03:true,CD1:true,EA:true,EB:true},sp:{RA:2,RB:-20},temp:{RA:EQ.RA.roomT,RB:EQ.RB.roomT}};
+  const CTL=structuredClone(CTL0); F3.CTL=CTL;
+  const RATED={C01:75,C02:75,C03:55}, SAFE={RA:5,RB:-15};
+  const eqKw=(t,tempAdj)=>{
+    const H=SIM.months[S.month].hourly,h0=Math.floor(t)%24,h1=(h0+1)%24,f=t-Math.floor(t),lp=k=>H[h0][k]*(1-f)+H[h1][k]*f;
+    const avg=H.reduce((a,x)=>a+x.L,0)/24,r=lp('L')/avg,h=t%24,T0=lp('T'),T=T0+tempAdj,hot=1+.016*tempAdj;
+    const nom={C01:58*r,C02:(h>=1&&h<5)?0:52.5*r,C03:(h>=10&&h<20)?35.75*r:0},nomSum=nom.C01+nom.C02+nom.C03;
+    const fsp=1-.03*(.375*(CTL.sp.RA-2)+.625*(CTL.sp.RB+20)), condOff=!CTL.on.CD1;
+    const need=nomSum*hot*fsp*(condOff?1.25:1);
+    const onIds=['C01','C02','C03'].filter(k=>CTL.on[k]), cap=onIds.reduce((a,k)=>a+RATED[k],0)*.95*(condOff?.7:1);
+    const eq={C01:0,C02:0,C03:0};
+    if(onIds.length===3&&!condOff&&need<=cap)for(const k of onIds)eq[k]=nom[k]*hot*fsp;
+    else{const run=Math.min(need,cap),rs=onIds.reduce((a,k)=>a+RATED[k],0);for(const k of onIds)eq[k]=run*RATED[k]/rs;}
+    eq.CD1=CTL.on.CD1?Math.max(4,12*(.75+.025*(T-30))):0; eq.EA=CTL.on.EA?3.6:0; eq.EB=CTL.on.EB?5.4:0;
+    const other=Math.max(0,lp('L')-(nomSum+Math.max(4,12*(.75+.025*(T0-30)))+9));
+    const sum=eq.C01+eq.C02+eq.C03+eq.CD1+eq.EA+eq.EB, L=other+sum, P=lp('P'), refr=eq.C01+eq.C02+eq.C03+eq.CD1;
+    return {L,P,T,self:Math.min(L,P),imp:Math.max(L-P,0),eq,RA:refr*.375+eq.EA,RB:refr*.625+eq.EB,other,h,deficit:need>0?Math.max(0,need-cap)/need:0,condOff};
+  };
+  const roomRate=(s,id)=>{const ev=id==='RA'?CTL.on.EA:CTL.on.EB;if(!ev)return 3;if(s.deficit>.01)return (id==='RA'?6:8)*s.deficit;return Math.max(-2,Math.min(2,(CTL.sp[id]-CTL.temp[id])*2));};
+
+  const skyDay=new THREE.Color(0xDCE9F5),skyDusk=new THREE.Color(0xF8C9A0),skyNight=new THREE.Color(0x0F1E3A),tmpC=new THREE.Color();
+  const cold=new THREE.Color(),hotC=new THREE.Color(0xF43F5E),baseRoom={RA:new THREE.Color(0x9CCBE9),RB:new THREE.Color(0x6EA8D8)};
+  const fmtT=t=>{const h=Math.floor(t)%24,m=Math.round((t-Math.floor(t))*60)%60;return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');};
+  let lastS=null;
+  function applySim(force){
+    const s=eqKw(SIMS.t,SIMS.temp),t=SIMS.t%24; lastS=s;
+    const ang=(t-6)/12*Math.PI,e=Math.sin(ang),day=Math.max(0,e);
+    sun.position.set(Math.cos(ang)*-90,Math.max(8,e*85),-30); sun.intensity=2.4*Math.min(1,day*1.6); hemi.intensity=.22+.45*Math.min(1,day*2);
+    const dusk=Math.max(0,1-Math.abs(e)*5);
+    tmpC.copy(skyNight).lerp(skyDay,Math.min(1,day*2.2)); if(dusk>0)tmpC.lerp(skyDusk,dusk*.6);
+    scene.background.copy(tmpC); scene.fog.color.copy(tmpC); renderer.toneMappingExposure=.8+.25*Math.min(1,day*2);
+    glass.emissive.setHex(0xFFD76A); glass.emissiveIntensity=day<.05?.35:0;
+    pvMat.emissive.setHex(0xFFB000); pvMat.emissiveIntensity=S.solar.kwp>0?.35*s.P/(S.solar.kwp*.8):0;
+    // small energy card (top right): clean energy vs grid
+    { const tot=s.self+s.imp||1; $('#eSolar').style.width=(s.self/tot*100)+'%'; $('#eGrid').style.width=(s.imp/tot*100)+'%';
+      $('#eSolarV').textContent=`${fmt(s.self)} kW · ${fmt(s.self/tot*100)}%`; $('#eGridV').textContent=`${fmt(s.imp)} kW · ${fmt(s.imp/tot*100)}%`;
+      $('#eCo2').textContent=`ปล่อย CO₂ ตอนนี้ ${fmt(s.imp*efTotal())} kg/ชม. (Scope 2+3)`; }
+    // rooms tint warmer as they drift above setpoint
+    for(const id of ['RA','RB']){const m=objs[id]?.children[0]?.material;if(!m)continue;const k=Math.max(0,Math.min(1,(CTL.temp[id]-CTL.sp[id])/(SAFE[id]-CTL.sp[id])));m.color.copy(cold.copy(baseRoom[id]).lerp(hotC,k));m.opacity=.2+.3*k;}
+    // per-equipment labels
+    const L1={C01:s.eq.C01,C02:s.eq.C02,C03:s.eq.C03,CD1:s.eq.CD1,EA:s.eq.EA,EB:s.eq.EB,PV:s.P,INV:s.P,MM:s.imp};
+    for(const [k,v] of Object.entries(L1))if(labels[k]){const off=CTL.on[k]===false;labels[k].classList.toggle('off',off);labels[k].querySelector('em').textContent=off?'ปิด (จำลอง)':`${fmt(v)} kW`;}
+    for(const id of ['RA','RB'])if(labels[id])labels[id].querySelector('em').textContent=`${fmt(CTL.temp[id],1)} °C`;
+    $('#simTOut').textContent=fmtT(SIMS.t); if(force||document.activeElement!==$('#simT'))$('#simT').value=SIMS.t;
+    const nowMs=performance.now(); if(!force&&nowMs-(SIMS.last||0)<150)return; SIMS.last=nowMs;
+    renderHud(s); renderCtlState(s);
+  }
+  function renderHud(s){
+    let accKwh=0,accCo2=0,accThb=0; for(let x=0;x<SIMS.t;x+=.25){const q=eqKw(x,SIMS.temp),w=Math.min(.25,SIMS.t-x);accKwh+=q.imp*w;accCo2+=q.imp*efTotal()*w;accThb+=q.imp*rateAt(Math.floor(x))*w;}
+    const on=s.h>=9&&s.h<22, rate=rateAt(Math.floor(s.h));
+    $('#hClock').innerHTML=`${fmtT(SIMS.t)}<small>${MONTHS_FULL[S.month]} (จำลอง)</small>`;
+    const parts=[['ห้องเย็น A',s.RA,'#38BDF8'],['ห้องเย็น B',s.RB,'#6366F1'],['สำนักงาน แสง อื่น ๆ',s.other,'#94A3B8']];
+    $('#hStack').innerHTML=parts.map(([n,v,c])=>`<i title="${n}" style="width:${v/s.L*100}%;background:${c}"></i>`).join('');
+    $('#hBars').innerHTML=parts.map(([n,v,c])=>`<div class="bar"><i style="background:${c}"></i><span>${n}</span><span>${fmt(v)} kW · ${fmt(v/s.L*100)}%</span></div>`).join('')+
+      `<div class="bar"><i style="background:#F5B800"></i><span>โซลาร์ช่วยจ่าย</span><span>${fmt(s.self)} kW</span></div><div class="bar"><i style="background:#F43F5E"></i><span>ซื้อจากกริด</span><span>${fmt(s.imp)} kW</span></div>`;
+    $('#hStats').innerHTML=`<dt>โรงงานใช้ไฟรวม</dt><dd>${fmt(s.L)} kW</dd><dt>ปล่อย CO₂ ตอนนี้</dt><dd class="k-co2">${fmt(s.imp*efTotal())} kg/ชม.</dd><dt>ค่าพลังงาน+Ft</dt><dd>~${fmt(s.imp*rate)} บาท/ชม.</dd><dt>อุณหภูมิภายนอก</dt><dd>${fmt(s.T,1)} °C</dd>
+      <dt>ซื้อไฟสะสมวันนี้</dt><dd>${fmt(accKwh)} kWh</dd><dt>CO₂ สะสมวันนี้</dt><dd>${fmt(accCo2)} kg</dd><dt>ค่าไฟสะสมวันนี้</dt><dd>~${fmt(accThb)} บาท</dd>`;
+  }
+  /* simulated control panel */
+  const SW=[['C01','Compressor 01'],['C02','Compressor 02'],['C03','Compressor 03'],['CD1','Condenser (พัดลมระบายความร้อน)'],['EA','พัดลมคอยล์เย็น ห้อง A'],['EB','พัดลมคอยล์เย็น ห้อง B']];
+  $('#ctlSw').innerHTML=SW.map(([k,n])=>`<div class="sw"><span>${n}</span><small id="kw_${k}"></small><button class="switch" type="button" role="switch" data-sw="${k}" aria-label="${n}"></button></div>`).join('');
+  $$('[data-sw]').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.sw;CTL.on[k]=!CTL.on[k];applySim(true);toast(`${CTL.on[k]?'เปิด':'ปิด'} ${SW.find(x=>x[0]===k)[1]} (จำลอง ไม่ได้สั่งเครื่องจริง)`);}));
+  const spA=$('#spA'),spB=$('#spB'); spA.value=CTL.sp.RA; spB.value=CTL.sp.RB;
+  spA.addEventListener('input',()=>{CTL.sp.RA=+spA.value;applySim(true);}); spB.addEventListener('input',()=>{CTL.sp.RB=+spB.value;applySim(true);});
+  $('#ctlReset').addEventListener('click',()=>{Object.assign(CTL.on,CTL0.on);Object.assign(CTL.sp,CTL0.sp);Object.assign(CTL.temp,CTL0.temp);spA.value=CTL.sp.RA;spB.value=CTL.sp.RB;applySim(true);toast('คืนค่าเดิมทั้งหมดแล้ว');});
+  function renderCtlState(s){
+    $$('[data-sw]').forEach(b=>{const k=b.dataset.sw;b.setAttribute('aria-checked',CTL.on[k]);const v=s.eq[k];$('#kw_'+k).textContent=CTL.on[k]?`${fmt(v)} kW`:'ปิด';});
+    $('#spAOut').textContent=`${fmt(CTL.sp.RA,1)} °C`; $('#spBOut').textContent=`${fmt(CTL.sp.RB,1)} °C`;
+    $('#tA').textContent=`${fmt(CTL.temp.RA,1)} °C`; $('#tB').textContent=`${fmt(CTL.temp.RB,1)} °C`;
+    const w=[];
+    for(const id of ['RA','RB']){const r=roomRate(s,id),nm=id==='RA'?'ห้อง A':'ห้อง B';
+      if(CTL.temp[id]>SAFE[id])w.push(`${nm} ${fmt(CTL.temp[id],1)} °C เกินช่วงปลอดภัยของสินค้า (${SAFE[id]} °C)`);
+      else if(r>.05)w.push(`ถ้าปล่อยไว้ ${nm} จะอุ่นขึ้น ~${fmt(r,1)} °C ต่อชั่วโมง ถึง ${SAFE[id]} °C ในอีก ~${fmt(Math.max(0,(SAFE[id]-CTL.temp[id])/r),1)} ชม.`);}
+    if(s.condOff)w.push('ปิดคอนเดนเซอร์: head pressure จะสูง คอมเพรสเซอร์กินไฟเพิ่มและอาจตัดการทำงานด้วย high-pressure cut-out');
+    if(CTL.sp.RA<1||CTL.sp.RB<-24)w.push('ตั้งเย็นกว่าที่สินค้าต้องการ ใช้ไฟเพิ่มโดยไม่จำเป็น');
+    if(CTL.sp.RA>4||CTL.sp.RB>-18)w.push('Setpoint สูงกว่าช่วงที่สินค้าส่วนใหญ่กำหนด ต้องตรวจกับข้อกำหนดสินค้าก่อน');
+    const base=(()=>{const keep=structuredClone(CTL);Object.assign(CTL.on,CTL0.on);Object.assign(CTL.sp,CTL0.sp);const b=eqKw(SIMS.t,SIMS.temp);Object.assign(CTL.on,keep.on);Object.assign(CTL.sp,keep.sp);return b;})();
+    const d=s.L-base.L;
+    $('#ctlWarn').innerHTML=(Math.abs(d)>.5?`<div class="${d<0&&!w.length?'okmsg':'warn'}">เทียบค่าเดิม: ใช้ไฟ${d<0?'ลดลง':'เพิ่มขึ้น'} ${fmt(Math.abs(d))} kW (${d<0?'':'+'}${fmt(d/base.L*100,1)}%), CO₂ ${d<0?'ลด':'เพิ่ม'} ${fmt(Math.abs(d)*efTotal())} kg/ชม.</div>`:'')+w.map(x=>`<div class="warn">${esc(x)}</div>`).join('');
+  }
+  function simTick(dt){
+    if(SIMS.playing){const hrs=dt*SIMS.speed;SIMS.t=(SIMS.t+hrs)%24;if(lastS)for(const id of ['RA','RB'])CTL.temp[id]+=roomRate(lastS,id)*hrs;applySim(false);}
+    else if(SIMS.dirty){SIMS.dirty=false;applySim(true);}
+  }
+  F3.simRefresh=()=>{SIMS.dirty=true;};
+  const playBtn=$('#simPlay');
+  const ICON_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',ICON_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+  const setPlay=p=>{SIMS.playing=p;playBtn.innerHTML=p?ICON_PAUSE:ICON_PLAY;playBtn.setAttribute('aria-label',p?'หยุดชั่วคราว':'เล่นการจำลอง');playBtn.title=p?'หยุดชั่วคราว':'เล่น';};
+  playBtn.addEventListener('click',()=>setPlay(!SIMS.playing));
+  $('#simStop').addEventListener('click',()=>{setPlay(false);const d=new Date();SIMS.t=d.getHours()+Math.floor(d.getMinutes()/15)/4;SIMS.temp=0;$('#simTemp').value=0;$('#simTempOut').textContent='+0 °C';applySim(true);toast('หยุดการจำลองและกลับไปเวลาปัจจุบัน');});
+  $('#simT').addEventListener('input',e=>{SIMS.t=+e.target.value;applySim(true);});
+  $('#simSpeed').addEventListener('change',e=>{SIMS.speed=+e.target.value;});
+  $('#simTemp').addEventListener('input',e=>{SIMS.temp=+e.target.value;$('#simTempOut').textContent=(SIMS.temp>=0?'+':'')+SIMS.temp+' °C';applySim(true);});
+  $('#hudMin').addEventListener('click',e=>{const m=$('#hud').classList.toggle('min');e.currentTarget.textContent=m?'ขยาย':'ย่อ';});
+  $('#ctlMin').addEventListener('click',e=>{const m=$('#ctl').classList.toggle('min');e.currentTarget.textContent=m?'ขยาย':'ย่อ';});
+  setPlay(false); $('#simTempOut').textContent='+0 °C'; el.classList.add('sim'); applySim(true);
+  if(matchMedia('(max-width:760px)').matches){$('#hud').classList.add('min');$('#hudMin').textContent='ขยาย';}
+
+  /* walk mode: WASD / arrows / on-screen pad, drag to look */
+  const walk={on:false,yaw:0,pitch:0,keys:new Set(),drag:null};
+  const look=()=>{camera.rotation.order='YXZ';camera.rotation.set(walk.pitch,walk.yaw,0);};
+  F3.setWalk=on=>{walk.on=on;controls.enabled=!on;el.classList.toggle('walking',on);$('#btnWalk').setAttribute('aria-pressed',on);tw=null;
+    if(on){for(const [p,b] of [['#hud','#hudMin'],['#ctl','#ctlMin']]){$(p).classList.add('min');$(b).textContent='ขยาย';}camera.position.set(0,1.7,36);walk.yaw=0;walk.pitch=-.05;look();$$('[data-cam]').forEach(b=>b.setAttribute('aria-pressed','false'));toast('เดิน: W A S D หรือปุ่มลูกศร ลากเมาส์เพื่อหันมอง กด Shift เพื่อวิ่ง');}
+    else{walk.keys.clear();camTo('home');}};
+  $('#btnWalk').addEventListener('click',()=>F3.setWalk(!walk.on));
+  const KEYMAP={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',KeyD:'r',ArrowLeft:'tl',ArrowRight:'tr',KeyQ:'tl',KeyE:'tr'};
+  addEventListener('keydown',e=>{if(!walk.on||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;if(e.key==='Escape'){F3.setWalk(false);return;}const k=KEYMAP[e.code];if(k){walk.keys.add(k);e.preventDefault();}if(e.shiftKey)walk.keys.add('run');});
+  addEventListener('keyup',e=>{const k=KEYMAP[e.code];if(k)walk.keys.delete(k);if(!e.shiftKey)walk.keys.delete('run');});
+  $$('#pad [data-move]').forEach(b=>{const k=b.dataset.move;const up=()=>walk.keys.delete(k);b.addEventListener('pointerdown',e=>{e.preventDefault();walk.keys.add(k);b.setPointerCapture(e.pointerId);});b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);});
+  renderer.domElement.addEventListener('pointerdown',e=>{if(walk.on)walk.drag=[e.clientX,e.clientY];});
+  addEventListener('pointerup',()=>{walk.drag=null;});
+  renderer.domElement.addEventListener('pointermove',e=>{if(!walk.on||!walk.drag)return;walk.yaw-=(e.clientX-walk.drag[0])*.004;walk.pitch=Math.max(-1.2,Math.min(1.2,walk.pitch-(e.clientY-walk.drag[1])*.003));walk.drag=[e.clientX,e.clientY];look();});
+  const fwd=new THREE.Vector3(),right=new THREE.Vector3();
+  function walkTick(dt){
+    if(!walk.on)return;
+    const sp=(walk.keys.has('run')?14:6)*dt; let moved=false;
+    if(walk.keys.has('tl')){walk.yaw+=1.6*dt;moved=true;} if(walk.keys.has('tr')){walk.yaw-=1.6*dt;moved=true;}
+    fwd.set(-Math.sin(walk.yaw),0,-Math.cos(walk.yaw)); right.set(Math.cos(walk.yaw),0,-Math.sin(walk.yaw));
+    if(walk.keys.has('f')){camera.position.addScaledVector(fwd,sp);moved=true;} if(walk.keys.has('b')){camera.position.addScaledVector(fwd,-sp);moved=true;}
+    if(walk.keys.has('l')){camera.position.addScaledVector(right,-sp);moved=true;} if(walk.keys.has('r')){camera.position.addScaledVector(right,sp);moved=true;}
+    camera.position.x=Math.max(-70,Math.min(70,camera.position.x)); camera.position.z=Math.max(-40,Math.min(60,camera.position.z)); camera.position.y=1.7;
+    if(moved)look();
+  }
+
+  const resize=()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;el.style.setProperty('--otop',($('.vtools').offsetHeight+22)+'px');renderer.setSize(w,h,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);labelR.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();};
+  new ResizeObserver(resize).observe(el); resize();
+  const clock=new THREE.Clock();
+  renderer.setAnimationLoop(()=>{
+    const dt=Math.min(clock.getDelta(),.1);
+    if(!(current==='factory'||document.fullscreenElement))return;
+    if(!reduceMotion)fans.forEach((f,i)=>f.rotation.y+=dt*(5+i*.7));
+    if(tw){const k=Math.min(1,(performance.now()-tw.t0)/750),e=1-Math.pow(1-k,3);camera.position.lerpVectors(tw.p0,tw.p1,e);controls.target.lerpVectors(tw.q0,tw.q1,e);if(k>=1)tw=null;}
+    simTick(dt); walkTick(dt);
+    if(controls.enabled)controls.update();
+    el.classList.toggle('near',!controls.enabled||camera.position.distanceTo(controls.target)<55);
+    composer.render(); labelR.render(scene,camera);
+  });
+}
+
+/* PLAN 2D */
+const P={k:1,tx:0,ty:0,w:720,h:380,sel:null,add:false,plan:null,pdf:null,orig:null,fitted:false};
+try{P.plan=JSON.parse(localStorage.getItem(PLAN_KEY));}catch{}
+const DEMO_SVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 380"><defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#E4EAF0" stroke-width="1"/></pattern></defs>
+<rect width="720" height="380" fill="#FBFCFD"/><rect width="720" height="380" fill="url(#g)"/>
+<g font-family="IBM Plex Sans Thai,sans-serif" font-size="12" fill="#13243B">
+<rect x="160" y="40" width="400" height="240" fill="#fff" stroke="#13243B" stroke-width="3"/>
+<rect x="170" y="60" width="180" height="200" fill="#E3EFF8" stroke="#2F7FB5" stroke-width="1.5"/><text x="180" y="80" font-weight="600">Cold Room A</text><text x="180" y="96" fill="#5A6B80">Chilled 2 °C, 4,800 m³</text>
+<rect x="370" y="60" width="180" height="200" fill="#CFE0EF" stroke="#2F7FB5" stroke-width="1.5"/><text x="380" y="80" font-weight="600">Cold Room B</text><text x="380" y="96" fill="#5A6B80">Frozen −20 °C, 4,800 m³</text>
+<rect x="570" y="70" width="120" height="100" fill="#fff" stroke="#13243B" stroke-width="2.5"/><text x="580" y="160" font-weight="600">ห้องเครื่อง</text>
+<rect x="160" y="280" width="400" height="70" fill="#F1F4F7" stroke="#5A6B80" stroke-dasharray="6 4"/><text x="170" y="340" fill="#5A6B80">ชานชาลารับ-ส่งสินค้า</text>
+<rect x="30" y="160" width="100" height="120" fill="#fff" stroke="#13243B" stroke-width="2"/><text x="40" y="270" font-weight="600">สำนักงาน</text>
+<g stroke="#13243B" stroke-width="1.5"><path d="M30 360h100M30 355v10M130 355v10"/></g><text x="30" y="350" fill="#5A6B80">10 m</text>
+<g transform="translate(680,330)"><path d="M0 -22L7 0H-7Z" fill="#13243B"/><text x="-4" y="16">N</text></g>
+<text x="30" y="30" fill="#5A6B80">แปลนตัวอย่าง (ข้อมูลตัวอย่างจำลอง) ไม่ใช่แบบก่อสร้าง</text></g></svg>`;
+function planSize(){return P.plan?{w:P.plan.w,h:P.plan.h}:{w:720,h:380};}
+function applyT(){const st=$('#stage');st.style.transform=`translate(${P.tx}px,${P.ty}px) scale(${P.k})`;st.style.setProperty('--k',P.k);$('#zoomHint').textContent=`ซูม ${Math.round(P.k*100)}%`;}
+function fit(){const v=$('#pview');const {w,h}=planSize();P.k=Math.min(v.clientWidth/w,v.clientHeight/h)*.96;P.tx=(v.clientWidth-w*P.k)/2;P.ty=(v.clientHeight-h*P.k)/2;applyT();}
+function renderPlan(){
+  const {w,h}=planSize(); P.w=w;P.h=h;
+  const st=$('#stage'); st.style.width=w+'px'; st.style.height=h+'px';
+  st.innerHTML=(P.plan?`<img src="${P.plan.src}" alt="แปลนโรงงานที่อัปโหลด">`:DEMO_SVG)+S.markers.map(m=>`<button class="mk ${m.id===P.sel?'sel':''} ${m.eq?'':'unlinked'}" data-mk="${m.id}" style="left:${m.x}%;top:${m.y}%" aria-label="${esc(m.label)}"><b>${MK_TYPES[m.type]||'O'}</b><span>${esc(m.label)}</span></button>`).join('');
+  const ts=$('#mkType'); if(!ts.options.length)Object.keys(MK_TYPES).forEach(t=>ts.add(new Option(t,t)));
+  $('#planNote').textContent=P.plan?`แปลนที่อัปโหลด: ${P.plan.name}. ตำแหน่ง marker เป็นค่าที่ผู้ใช้กำหนดเอง ระบบไม่ได้อ่านตำแหน่งจากแบบอัตโนมัติ`:'แปลนตัวอย่างของโรงงานจำลอง อัปโหลดแปลนจริงเป็น PDF, PNG, JPG หรือ WebP แล้ววาง marker เองตามตำแหน่งอุปกรณ์';
+  $('#scaleOut').textContent=`1 px บนแปลน ≈ ${fmt(S.planScaleM/w,3)} m, ทั้งภาพกว้าง ${fmt(S.planScaleM)} m × สูง ~${fmt(S.planScaleM*h/w,1)} m`;
+  renderMkEditor();
+  if(!P.fitted&&$('#pview').clientWidth){fit();P.fitted=true;}else applyT();
+}
+function renderMkEditor(){
+  const m=S.markers.find(x=>x.id===P.sel); const ed=$('#mkEditor');
+  if(!m){ed.innerHTML=`<h3>อุปกรณ์บนแปลน</h3><p class="muted small">คลิก marker เพื่อแก้ไข ลากเพื่อย้ายตำแหน่ง หรือกด “วางอุปกรณ์บนแปลน” แล้วคลิกบนแปลนเพื่อเพิ่ม</p><p class="small">${S.markers.length} marker, เชื่อมกับข้อมูลอุปกรณ์ ${S.markers.filter(x=>x.eq).length} รายการ</p>`;return;}
+  ed.innerHTML=`<h3>แก้ไข marker</h3><div class="form">
+   <label><span>ชื่ออุปกรณ์</span><input type="text" id="mkName" value="${esc(m.label)}"></label>
+   <label><span>ประเภท</span><select id="mkT">${Object.keys(MK_TYPES).map(t=>`<option ${t===m.type?'selected':''}>${t}</option>`).join('')}</select></label>
+   <label><span>เชื่อมกับข้อมูลอุปกรณ์ (Equipment record)</span><select id="mkEq"><option value="">ยังไม่เชื่อม</option>${EQUIP.map(e=>`<option value="${e.id}" ${e.id===m.eq?'selected':''}>${esc(e.name)} (${e.id})</option>`).join('')}</select></label>
+   <p class="small muted" style="margin:0">ตำแหน่ง x ${fmt(m.x/100*S.planScaleM,1)} m, y ${fmt(m.y/100*S.planScaleM*P.h/P.w,1)} m จากมุมซ้ายบน</p>
+   <div class="row">${m.eq?`<button class="btn" data-open="${m.eq}">ดูรายละเอียด</button><button class="btn" data-goto3d="${m.eq}">ดูใน 3D</button>`:''}<button class="btn" id="mkDel">ลบ marker</button></div></div>`;
+  $('#mkName').addEventListener('input',e=>{m.label=e.target.value;save();const b=$(`[data-mk="${m.id}"] span`);if(b)b.textContent=m.label;});
+  $('#mkT').addEventListener('change',e=>{m.type=e.target.value;save();renderPlan();});
+  $('#mkEq').addEventListener('change',e=>{m.eq=e.target.value||null;save();renderPlan();});
+  $('#mkDel').addEventListener('click',()=>{S.markers=S.markers.filter(x=>x.id!==m.id);P.sel=null;save();renderPlan();toast('ลบ marker แล้ว');});
+  ed.querySelector('[data-open]')?.addEventListener('click',()=>openEquip(m.eq));
+}
+(function planEvents(){
+  const v=$('#pview'); let drag=null;
+  const toStage=(cx,cy)=>{const r=v.getBoundingClientRect();return {x:((cx-r.left-P.tx)/P.k)/P.w*100,y:((cy-r.top-P.ty)/P.k)/P.h*100};};
+  v.addEventListener('pointerdown',ev=>{
+    const mkEl=ev.target.closest('.mk');
+    if(mkEl){ev.preventDefault();drag={type:'mk',id:mkEl.dataset.mk,sx:ev.clientX,sy:ev.clientY,moved:false};v.setPointerCapture(ev.pointerId);return;}
+    if(P.add){const p=toStage(ev.clientX,ev.clientY);if(p.x<0||p.x>100||p.y<0||p.y>100)return;const t=$('#mkType').value;const n=S.markers.filter(x=>x.type===t).length+1;
+      const m={id:'m_'+Date.now(),type:t,label:`${t} ${String(n).padStart(2,'0')}`,eq:null,x:p.x,y:p.y};S.markers.push(m);P.sel=m.id;save();renderPlan();toast('เพิ่ม marker แล้ว ตั้งชื่อและเชื่อมกับข้อมูลอุปกรณ์ได้ทางขวา');return;}
+    drag={type:'pan',sx:ev.clientX,sy:ev.clientY,tx:P.tx,ty:P.ty};v.classList.add('panning');v.setPointerCapture(ev.pointerId);
+  });
+  v.addEventListener('pointermove',ev=>{
+    if(!drag)return;
+    if(drag.type==='pan'){P.tx=drag.tx+ev.clientX-drag.sx;P.ty=drag.ty+ev.clientY-drag.sy;applyT();return;}
+    if(Math.hypot(ev.clientX-drag.sx,ev.clientY-drag.sy)>3)drag.moved=true;
+    if(drag.moved){const m=S.markers.find(x=>x.id===drag.id);const p=toStage(ev.clientX,ev.clientY);m.x=Math.max(0,Math.min(100,p.x));m.y=Math.max(0,Math.min(100,p.y));const el=$(`[data-mk="${m.id}"]`);el.style.left=m.x+'%';el.style.top=m.y+'%';}
+  });
+  const end=()=>{if(!drag)return;if(drag.type==='mk'){if(drag.moved)save();P.sel=drag.id;renderPlan();}drag=null;v.classList.remove('panning');};
+  v.addEventListener('pointerup',end);v.addEventListener('pointercancel',end);
+  v.addEventListener('wheel',ev=>{ev.preventDefault();const r=v.getBoundingClientRect(),cx=ev.clientX-r.left,cy=ev.clientY-r.top;const f=Math.exp(-ev.deltaY*0.0015);const k=Math.max(.2,Math.min(8,P.k*f));const ff=k/P.k;P.tx=cx-(cx-P.tx)*ff;P.ty=cy-(cy-P.ty)*ff;P.k=k;applyT();},{passive:false});
+  const zoomBy=f=>{const cx=v.clientWidth/2,cy=v.clientHeight/2;const k=Math.max(.2,Math.min(8,P.k*f));const ff=k/P.k;P.tx=cx-(cx-P.tx)*ff;P.ty=cy-(cy-P.ty)*ff;P.k=k;applyT();};
+  $('#zIn').addEventListener('click',()=>zoomBy(1.25));$('#zOut').addEventListener('click',()=>zoomBy(.8));$('#zFit').addEventListener('click',fit);
+  $('#addMode').addEventListener('click',e=>{P.add=!P.add;e.currentTarget.setAttribute('aria-pressed',P.add);v.classList.toggle('adding',P.add);if(P.add)toast(`คลิกบนแปลนเพื่อวาง ${$('#mkType').value}`);});
+  $('#tLabels').addEventListener('click',e=>{const on=v.classList.toggle('labels');e.currentTarget.setAttribute('aria-pressed',on);});
+  $('#planDemo').addEventListener('click',()=>{P.plan=null;P.pdf=null;P.orig=null;localStorage.removeItem(PLAN_KEY);$('#pdfPage').classList.add('hidden');P.fitted=false;renderPlan();});
+  $('#planDownload').addEventListener('click',()=>{if(P.orig)return download(P.orig.name,P.orig.url);if(P.plan)return download(P.plan.name.replace(/\.\w+$/,'')+'.jpg',P.plan.src);download('coldsmart-demo-plan.svg',DEMO_SVG,'image/svg+xml');});
+  $('#planFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)await onPlanFile(f);});
+  $('#pdfPage').addEventListener('change',e=>renderPdfPage(+e.target.value));
+})();
+if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+async function onPlanFile(f){
+  const isPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+  if(!isPdf&&!/^image\/(png|jpeg|webp)$/.test(f.type)){toast('ไฟล์นี้ใช้ไม่ได้ รองรับ PDF, PNG, JPG และ WebP');return;}
+  P.orig={name:f.name,url:URL.createObjectURL(f)};
+  try{
+    if(isPdf){
+      if(!window.pdfjsLib){toast('โหลดตัวอ่าน PDF ไม่สำเร็จ ตรวจการเชื่อมต่ออินเทอร์เน็ต');return;}
+      P.pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise; P.pdfName=f.name;
+      const s=$('#pdfPage');s.innerHTML='';for(let i=1;i<=P.pdf.numPages;i++)s.add(new Option(`หน้า ${i} จาก ${P.pdf.numPages}`,i));s.classList.toggle('hidden',P.pdf.numPages<2);
+      await renderPdfPage(1);
+    } else {
+      const src=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f);});
+      const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src;});
+      $('#pdfPage').classList.add('hidden'); setPlan(src,img.naturalWidth,img.naturalHeight,f.name);
+    }
+  }catch(err){console.error(err);toast('เปิดไฟล์แปลนไม่สำเร็จ ลองไฟล์อื่นหรือแปลงเป็น PNG');}
+}
+async function renderPdfPage(n){const page=await P.pdf.getPage(n);const v0=page.getViewport({scale:1});const sc=1600/v0.width;const vp=page.getViewport({scale:sc});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;setPlan(c.toDataURL('image/jpeg',.85),vp.width,vp.height,`${P.pdfName} (หน้า ${n})`);}
+function setPlan(src,w0,h0,name){const w=1000,h=Math.round(h0*w/w0);P.plan={src,w,h,name};try{localStorage.setItem(PLAN_KEY,JSON.stringify(P.plan));}catch{toast('แปลนใหญ่เกินกว่าจะบันทึกในเบราว์เซอร์ จะแสดงได้จนกว่าจะปิดหน้านี้');}P.fitted=false;renderPlan();}
+
+/* SOLAR */
+function renderSolar(){
+  const maxK=maxRoofKwp(); const rg=$('#kwpRange'); rg.max=Math.max(50,Math.min(400,maxK)); syncBound();
+  $('#kwpOut').textContent=fmt(S.solar.kwp)+' kWp';
+  $('#roofOut').textContent=`ใช้พื้นที่หลังคา ~${fmt(S.solar.kwp*S.solar.m2PerKwp)} m² จาก ${fmt(S.solar.roof)} m², ติดได้สูงสุด ~${fmt(maxK)} kWp`+(S.solar.kwp>maxK?' (เกินพื้นที่หลังคา)':'');
+  $('#solarHead').innerHTML=`<p class="muted" style="margin:0">ประหยัดสุทธิต่อปี (Base case)</p><p class="big" style="margin:0 0 4px;color:${SIM.net>0?'var(--sun)':'#9B2C2C'}">~${fmt(SIM.net)} บาท</p><p class="muted" style="margin:0 0 16px">${SIM.payback?`คืนทุนใน ~${fmt(SIM.payback,1)} ปี จากเงินลงทุน ${fmt(SIM.capex)} บาท`:'ยังคำนวณคืนทุนไม่ได้จากสมมติฐานนี้'}</p>`;
+  const R=[['พลังงานที่ผลิตได้',`~${fmt(SIM.pv)} kWh/ปี`],['เฉลี่ยต่อวัน',`~${fmt(SIM.pv/365)} kWh`],['ใช้เองในโรงงาน',`~${fmt(SIM.self)} kWh/ปี`],
+    ['Self-consumption ratio',fmt(SIM.selfRatio,1)+'%'],['Solar fraction',fmt(SIM.fraction,1)+'%'],['ส่งออกส่วนเกิน',`~${fmt(SIM.exp)} kWh/ปี`],
+    ['ซื้อไฟจากกริดหลังติดตั้ง',`~${fmt(SIM.imp)} kWh/ปี`],['ค่าไฟที่หลีกเลี่ยงได้',`~${fmt(SIM.avoided)} บาท/ปี`],['ค่า O&M',`${fmt(SIM.om)} บาท/ปี`],
+    ['รายได้ขายไฟส่วนเกิน',`${fmt(SIM.exportRev)} บาท/ปี`],['CAPEX',`${fmt(SIM.capex)} บาท`],['CO₂e ที่หลีกเลี่ยงได้',`~${fmt(SIM.co2Avoided/1000,1)} tCO₂e/ปี`]];
+  $('#solarResults').innerHTML=R.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('');
+  const lo=simulate({yield:S.solar.yield*.9}),hi=simulate({yield:S.solar.yield*1.1});
+  $('#solarLBH').innerHTML=[['Low',lo],['Base',SIM],['High',hi]].map(([n,x])=>`<div class="${n==='Base'?'base':''}"><span class="small muted">${n} (yield ${fmt(x.yield)})</span><b>~${fmt(x.net)} บาท/ปี</b><span class="small">คืนทุน ${x.payback?'~'+fmt(x.payback,1)+' ปี':'คำนวณไม่ได้'}, ลด ${fmt(x.co2Avoided/1000,1)} tCO₂e</span></div>`).join('');
+  const sizes=[...new Set([50,100,150,200,250,maxK,S.solar.kwp].filter(k=>k>0&&k<=Math.max(maxK,S.solar.kwp)))].sort((a,b)=>a-b);
+  const rows=sizes.map(k=>({k,r:simulate({kwp:k})}));
+  const best=rows.filter(x=>x.r.selfRatio>=95&&x.k<=maxK).at(-1);
+  $('#sizeTable').innerHTML=`<tr><th>ขนาด (kWp)</th><th>ผลิต (MWh/ปี)</th><th>ใช้เอง</th><th>Solar fraction</th><th>ประหยัดสุทธิ (บาท/ปี)</th><th>คืนทุน (ปี)</th><th>ลด tCO₂e/ปี</th></tr>`+
+    rows.map(({k,r})=>`<tr class="${best&&k===best.k?'best':''}"><td>${fmt(k)}${k===S.solar.kwp?' (ที่เลือก)':''}${k===maxK?' (เต็มหลังคา)':''}</td><td>${fmt(r.pv/1000,1)}</td><td>${fmt(r.selfRatio,1)}%</td><td>${fmt(r.fraction,1)}%</td><td>${fmt(r.net)}</td><td>${r.payback?fmt(r.payback,1):'–'}</td><td>${fmt(r.co2Avoided/1000,1)}</td></tr>`).join('');
+  $('#sizeNote').textContent=best?`แนวทางเบื้องต้น: ขนาดใหญ่สุดที่ยังใช้ไฟเองได้ ≥95% คือ ~${fmt(best.k)} kWp เพราะห้องเย็นมีโหลดตลอด 24 ชม. ไฟโซลาร์แทบไม่ล้นออกกริด ต้องให้ผู้ติดตั้งสำรวจเงาบังและโครงสร้างหลังคาก่อนตัดสินใจ`:'ขนาดในตารางมีไฟส่วนเกินมาก ควรพิจารณาขนาดเล็กลงหรือสัญญาขายไฟ';
+}
+
+/* BILLS + CO2 */
+function renderBills(){
+  const B=bills(), vol=EQ.RA.vol+EQ.RB.vol;
+  if(!$('#bc_total').value)bcFill();
+  const prev=(b)=>B.find(x=>x.year===b.year-1&&x.month===b.month);
+  const ly=B.at(-1).year, cur=B.filter(b=>b.year===ly), pairs=cur.map(b=>[b,prev(b)]).filter(p=>p[1]);
+  if(pairs.length){const a=pairs.reduce((s,p)=>s+p[0].kwh,0),b0=pairs.reduce((s,p)=>s+p[1].kwh,0),d=(a-b0)/b0*100;
+    $('#readBills').textContent=`ปี ${ly} ใช้ไฟ${d>=0?'มากขึ้น':'น้อยลง'} ${fmt(Math.abs(d),1)}% เทียบเดือนเดียวกันปีก่อน (${pairs.length} เดือน)`;} else $('#readBills').textContent='';
+  mk('chBills',{type:'bar',data:{labels:MONTHS,datasets:[
+    {label:`ปี ${ly-1}`,data:MONTHS.map((_,i)=>B.find(b=>b.year===ly-1&&b.month===i+1)?.kwh/1000??null),backgroundColor:C.muted,borderRadius:5},
+    {label:`ปี ${ly}`,data:MONTHS.map((_,i)=>B.find(b=>b.year===ly&&b.month===i+1)?.kwh/1000??null),backgroundColor:vgrad('#0EA5E9','#10B981'),borderRadius:5}]},
+    options:baseOpts({scales:{y:{title:{display:true,text:'MWh ต่อเดือน'}}},plugins:{tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${fmt(c.parsed.y,1)} MWh`}}}})});
+  $('#billTable').innerHTML=`<tr><th>เดือน</th><th>kWh</th><th>ค่าไฟรวม (บาท)</th><th>Peak (kW)</th><th>kWh/ตันสินค้า</th><th>kWh/m³</th><th>kgCO₂e</th><th>kWh เทียบเดือนเดียวกันปีก่อน</th><th>ข้อมูล</th></tr>`+
+    B.slice().reverse().map(b=>{const p=prev(b);const d=p?(b.kwh-p.kwh)/p.kwh*100:null;return `<tr><td>${MONTHS[b.month-1]} ${b.year}</td><td>${fmt(b.kwh)}</td><td>${fmt(b.total)}</td><td>${fmt(b.peak)}</td><td>${b.tonnes?fmt(b.kwh/b.tonnes,1):'–'}</td><td>${fmt(b.kwh/vol,2)}</td><td>${fmt(b.kwh*efTotal())}</td><td class="${d==null?'':d>0?'up':'down'}">${d==null?'–':(d>0?'+':'')+fmt(d,1)+'%'}</td><td>${qchip(b.quality)}</td></tr>`;}).join('');
+  const rs=$('#refType');if(!rs.options.length)Object.keys(REFRIGERANTS).forEach(k=>rs.add(new Option(k+(REFRIGERANTS[k]?` (EF ${fmt(REFRIGERANTS[k],2)})`:''),k)));syncBound();
+  const s1=refrigScope1();
+  const tot0=SIM.co2Base+(s1||0),tot1=SIM.co2After+(s1||0);
+  $('#readCO2').textContent=`ติดโซลาร์แล้วปล่อยคาร์บอนรวมลดจาก ~${fmt(tot0/1000)} เหลือ ~${fmt(tot1/1000)} tCO₂e ต่อปี (ลด ${fmt((tot0-tot1)/tot0*100,1)}%)`;
+  mk('chCO2',{type:'bar',data:{labels:['ก่อนติดโซลาร์',`หลังติด ${fmt(SIM.kwp)} kWp`],datasets:[
+    {label:'จากไฟฟ้าที่ซื้อ (Scope 2+3)',data:[SIM.co2Base/1000,SIM.co2After/1000],backgroundColor:'#0EA5E9',stack:'a'},
+    {label:'จากสารทำความเย็นรั่ว (Scope 1)',data:s1==null?[0,0]:[s1/1000,s1/1000],backgroundColor:C.pink,stack:'a',borderRadius:{topLeft:6,topRight:6}}]},
+    options:baseOpts({indexAxis:'y',scales:{x:{stacked:true,beginAtZero:true,grid:{display:true},title:{display:true,text:'ตัน CO₂e ต่อปี'}},y:{stacked:true,grid:{display:false}}},plugins:{tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${fmt(c.parsed.x,1)} tCO₂e`}}}})});
+  $('#co2Text').innerHTML=`<table class="kv">
+   <tr><th>ไฟฟ้า ก่อนติดโซลาร์ (Scope 2+3)</th><td>~${fmt(SIM.co2Base/1000,1)} tCO₂e/ปี (${fmt(SIM.load)} kWh × (${S.ef.grid} + ${S.ef.scope3}))</td></tr>
+   <tr><th>หลังติดโซลาร์: Scope 2</th><td>~${fmt(SIM.s2After/1000,1)} tCO₂e/ปี</td></tr>
+   <tr><th>หลังติดโซลาร์: Scope 3</th><td>~${fmt(SIM.s3After/1000,1)} tCO₂e/ปี</td></tr>
+   <tr><th>หลีกเลี่ยงได้จากโซลาร์</th><td>~${fmt(SIM.co2Avoided/1000,1)} tCO₂e/ปี (เฉพาะไฟที่ใช้เอง ไม่ใช่คาร์บอนเครดิต)</td></tr>
+   <tr><th>Scope 1 สารทำความเย็น</th><td>${s1==null?'ข้อมูลไม่เพียงพอ ต้องระบุชนิดสารทำความเย็น':`${fmt(S.refrig.leakKg,1)} kg × ${fmt(REFRIGERANTS[S.refrig.type],2)} = ~${fmt(s1/1000,1)} tCO₂e/ปี`}</td></tr></table>`;
+  $('#efTable').innerHTML=`<tr><th>รายการ</th><th>ค่า</th><th>หน่วย</th><th>Scope / วิธี</th><th>ปีฐานข้อมูล</th><th>แหล่งอ้างอิง</th></tr>
+   <tr><td>ไฟฟ้า Grid mix (CFO)</td><td>${S.ef.grid}</td><td>kgCO₂e/kWh</td><td>Scope 2, CFO</td><td>2022–2024</td><td>TGO EF CFO ม.ค. 2569 (อัปเดต ก.พ. 2569)</td></tr>
+   <tr><td>ไฟฟ้า ต้นน้ำ/สายส่ง</td><td>${S.ef.scope3}</td><td>kgCO₂e/kWh</td><td>Scope 3</td><td>–</td><td>สมมติฐานในสูตรของทีม (ยังไม่ระบุแหล่ง)</td></tr>
+   ${Object.entries(REFRIGERANTS).filter(([,v])=>v).map(([k,v])=>`<tr><td>${k}</td><td>${fmt(v,2)}</td><td>kgCO₂e/kg</td><td>Scope 1, GWP ตามตาราง TGO (อิง IPCC AR5)</td><td>–</td><td>TGO EF CFO ม.ค. 2569</td></tr>`).join('')}`;
+}
+/* bill calculator: same inputs, checks and output sections as the team's Python script */
+const BC=['total','self','base','ft','demand','drate','service'];
+function bcFill(){const M=SIM.months[S.month],t=S.tariff;const v={total:Math.round(M.load),self:Math.round(M.self),base:t.base,ft:t.ft,demand:Math.round(M.peak),drate:t.demandRate,service:t.service};for(const k of BC)$('#bc_'+k).value=v[k];bcRun();}
+function bcRun(){
+  const v={};for(const k of BC){const x=$('#bc_'+k).value;const n=parseFloat(x);
+    if(x===''||!isFinite(n)){$('#bc_err').textContent='กรุณากรอกเป็นตัวเลขเท่านั้น';$('#bc_out').innerHTML='';return;}
+    if(n<0){$('#bc_err').textContent='กรุณากรอกค่าไม่น้อยกว่า 0';$('#bc_out').innerHTML='';return;} v[k]=n;}
+  $('#bc_err').textContent='';
+  const r=calcBill({total_units:v.total,self_units:v.self,demand:v.demand},{base:v.base,ft:v.ft,demandRate:v.drate,service:v.service,vat:S.tariff.vat},S.ef);
+  const f=n=>fmt(n,2), row=(a,b)=>`<tr><th>${a}</th><td>${b}</td></tr>`;
+  $('#bc_out').innerHTML=`<h3>ผลการคำนวณ</h3><table class="kv">
+    ${row('ไฟฟ้าที่ใช้ทั้งหมด',f(r.total_units)+' kWh')}${row('ไฟฟ้าที่ผลิตเองและใช้จริง',f(r.used_self_units)+' kWh')}
+    ${r.unused_self_units>0?row('ไฟฟ้าที่ผลิตเองเกินยอดใช้รวม (ไม่ได้หักในสูตรนี้)',f(r.unused_self_units)+' kWh'):''}${row('ไฟฟ้าที่ซื้อจากการไฟฟ้า',f(r.grid_units)+' kWh')}
+    <tr class="sec"><th colspan="2">ค่าไฟฟ้า</th></tr>${row('ค่าไฟฐาน',f(r.energy_cost)+' บาท')}${row('ค่า Demand',f(r.demand_cost)+' บาท')}${row('ค่า Ft',f(r.ft_cost)+' บาท')}${row('ค่าบริการรายเดือน',f(r.service)+' บาท')}
+    ${row(`VAT (${fmt(S.tariff.vat*100)}%)`,f(r.vat_amount)+' บาท')}${row('<b>ค่าไฟรวม VAT</b>','<b>'+f(r.total_cost)+' บาท</b>')}
+    <tr class="sec"><th colspan="2">ปริมาณคาร์บอน</th></tr>${row('Scope 2',f(r.scope2)+' kgCO₂e')}${row('Scope 3',f(r.scope3)+' kgCO₂e')}${row('<b>คาร์บอนรวม</b>','<b>'+f(r.total_carbon)+' kgCO₂e</b>')}${row('คาร์บอนที่ลดได้ (โดยประมาณ)',f(r.carbon_saved)+' kgCO₂e')}</table>`;
+}
+$('#billCalc').addEventListener('input',bcRun);
+$('#bc_fill').addEventListener('click',bcFill);
+(function billEvents(){
+  $('#billTemplate').addEventListener('click',()=>download('coldsmart-bills-template.csv','year,month,kwh,total_thb,peak_kw,tonnes\n2569,1,150000,640000,260,800\n','text/csv'));
+  $('#billReset').addEventListener('click',()=>{S.bills=null;save();render();toast('กลับไปใช้ข้อมูลตัวอย่าง');});
+  $('#billFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+    const lines=(await f.text()).trim().split(/\r?\n/);const head=lines.shift().split(',').map(s=>s.trim().toLowerCase());
+    const ix=k=>head.indexOf(k);if(ix('year')<0||ix('month')<0||ix('kwh')<0||ix('total_thb')<0){toast('ไฟล์ต้องมีคอลัมน์ year, month, kwh, total_thb ดาวน์โหลดแบบฟอร์มเพื่อดูตัวอย่าง');return;}
+    const rows=lines.map(l=>l.split(',')).map(c=>({year:+c[ix('year')],month:+c[ix('month')],kwh:+c[ix('kwh')],total:+c[ix('total_thb')],peak:ix('peak_kw')>=0?+c[ix('peak_kw')]:null,tonnes:ix('tonnes')>=0?+c[ix('tonnes')]:null,quality:'Imported'})).filter(r=>r.year&&r.month>=1&&r.month<=12&&isFinite(r.kwh)&&r.kwh>=0&&isFinite(r.total));
+    if(!rows.length){toast('ไม่พบแถวข้อมูลที่ใช้ได้ในไฟล์');return;}
+    const skipped=lines.filter(l=>l.trim()).length-rows.length;
+    rows.forEach(r=>{if(!isFinite(r.peak))r.peak=null;if(!isFinite(r.tonnes))r.tonnes=null;});
+    rows.sort((a,b)=>a.year-b.year||a.month-b.month);S.bills=rows;save();render();toast(`นำเข้าบิล ${rows.length} เดือนแล้ว`+(skipped>0?` ข้าม ${skipped} แถวที่ตัวเลขไม่ถูกต้อง`:''));});
+})();
+
+/* RECOMMENDATIONS */
+const EGAT='https://gls.egat.co.th/knowledge/';
+function buildRecs(){
+  const rate=SIM.avgRate, ef=S.ef.grid, compY=['C01','C02','C03'].reduce((a,id)=>a+eqMonthKwh(EQ[id]),0)*12;
+  const lo=simulate({yield:S.solar.yield*.9}),hi=simulate({yield:S.solar.yield*1.1});
+  const roomA=roomKwhMonth('RA')*12, s1=refrigScope1();
+  // condenser measure: savings only in hours hotter than 30 °C, minus twice-yearly coil cleaning (estimates)
+  let hotH=0; for(let m=0;m<12;m++)for(let h=0;h<24;h++)if(amb(m,h)>30)hotH+=DAYS[m];
+  const hotShare=hotH/8760, condOM=2*12000, hotKwh=[.02,.04,.06].map(p=>compY*hotShare*p);
+  const mkR=(o)=>({...o,payback:o.capex&&o.thb[1]>0?o.capex/o.thb[1]:null});
+  return [
+   mkR({id:'R1',title:`ติดตั้ง Solar PV บนหลังคา ${fmt(SIM.kwp)} kWp`,
+     issue:'โรงงานซื้อไฟจากกริดทั้งหมด ขณะที่โหลดช่วงกลางวันสูงตามอุณหภูมิภายนอก',
+     evidence:`โหลดช่วง 11:00–16:00 สูงสุดของวัน (~${fmt(BASE_LOAD[14]*LOAD_MF[S.month])} kW) ซึ่งตรงกับช่วงแดด ผลจำลองใช้ไฟโซลาร์เองได้ ${fmt(SIM.selfRatio,1)}%`,
+     action:'ขอใบเสนอราคาและสำรวจหลังคาจริง (เงาบัง ทิศ โครงสร้าง) แล้วนำตัวเลขมากรอกใน Solar PV Planner',
+     kwh:[lo.self,SIM.self,hi.self],thb:[lo.net,SIM.net,hi.net],capex:SIM.capex,co2:SIM.co2Avoided,
+     risk:'ผลจำลองจากค่า yield เฉลี่ย ไม่ใช่ผลสำรวจหลังคา ไม่รวม Demand charge',conf:'ปานกลาง',approver:'ผู้ติดตั้งโซลาร์และวิศวกรไฟฟ้า',
+     refs:[[EGAT+'171','คลังความรู้ กฟผ.: รู้ไว้ก่อนติดตั้ง'],[EGAT+'139','คลังความรู้ กฟผ.: โรงไฟฟ้าพลังงานแสงอาทิตย์'],['https://globalsolaratlas.info/','Global Solar Atlas']]}),
+   mkR({id:'R2',title:'ตรวจประสิทธิภาพคอนเดนเซอร์และการระบายความร้อน',
+     issue:'Condenser มีสถานะควรตรวจสอบ: head pressure มีแนวโน้มสูงขึ้นช่วงบ่ายที่ร้อน',
+     evidence:`kW ของ Compressor 01 (sub-meter) สูงขึ้น ~1.6% ต่อ °C เมื่ออุณหภูมิภายนอกเกิน 30 °C (ข้อมูลตัวอย่าง) ช่วงที่ร้อนกว่า 30 °C มี ~${fmt(hotShare*100)}% ของชั่วโมงทั้งปี`,
+     action:'ล้างคอยล์ ตรวจพัดลม ลูกปืน และการไหลเวียนอากาศ ตรวจสิ่งกีดขวางรอบคอนเดนเซอร์ แล้วทำความสะอาดซ้ำทุก 6 เดือน ไม่ปรับ head pressure setpoint โดยอัตโนมัติ',
+     kwh:hotKwh,thb:hotKwh.map(k=>k*rate-condOM),capex:45000,co2:hotKwh[1]*ef,
+     risk:`คิดผลประหยัดเฉพาะชั่วโมงที่ร้อนกว่า 30 °C (2/4/6% ของไฟคอมเพรสเซอร์ช่วงนั้น) หักค่าล้างคอยล์ปีละ 2 ครั้ง ${fmt(condOM)} บาท เงินลงทุนและค่าบำรุงเป็นค่าประมาณ ต้องใช้ใบเสนอราคาจริง`,conf:'ต่ำถึงปานกลาง',approver:'วิศวกรระบบทำความเย็น',
+     refs:[['https://www.eeca.govt.nz/assets/EECA-Resources/Co-funding/Sector-Decarb-Files/Good-Practice-Guide-Industrial-Refrigeration.pdf','EECA Good Practice Guide 4.2.1.3']]}),
+   mkR({id:'R3',title:'ติด Sub-meter ให้ Compressor 02 และ 03',
+     issue:'พลังงานของ Compressor 02/03 เป็นค่าประมาณจาก Rated kW ความไม่แน่นอนสูง',
+     evidence:'มี sub-meter เพียง 1 จุด (Compressor 01) Compressor 03 ไม่มีข้อมูลล่าสุด',
+     action:'ติดมิเตอร์วัดพลังงานรายเครื่อง เพื่อสร้าง Baseline และวัดผลมาตรการอื่นได้จริง',
+     kwh:[0,0,0],thb:[0,0,0],capex:36000,co2:0,
+     risk:'ไม่ใช่มาตรการประหยัดโดยตรง แต่ทำให้ตัวเลขประหยัดของมาตรการอื่นตรวจสอบได้',conf:'สูง',approver:'วิศวกรไฟฟ้า',
+     refs:[['https://www.energy.gov.au/business/equipment-guides/refrigeration','energy.gov.au: Refrigeration']]}),
+   mkR({id:'R4',title:'ตรวจประตู ม่านริ้ว และฉนวนของ Cold Room A',
+     issue:'อุณหภูมิ Cold Room A สูงกว่า setpoint ช่วงรับสินค้า',
+     evidence:'ห้องสูงกว่า setpoint 0.4 °C ช่วง 10:00–15:00 ตรงกับช่วงเปิดประตูรับสินค้า (ข้อมูลตัวอย่าง)',
+     action:'ตรวจซีลประตู ม่านริ้ว เวลาเปิดประตู และรอยรั่วของอากาศร้อนเข้าห้อง ไม่ลดอุณหภูมิห้องเกินความจำเป็น',
+     kwh:[roomA*.01,roomA*.025,roomA*.04],thb:[roomA*.01*rate,roomA*.025*rate,roomA*.04*rate],capex:45000,co2:roomA*.025*ef,
+     risk:'ต้องไม่กระทบการขนถ่ายสินค้าและความปลอดภัยของสินค้า',conf:'ปานกลาง',approver:'ผู้จัดการคลังสินค้าและวิศวกรระบบทำความเย็น',
+     refs:[['https://www.energy.gov.au/business/equipment-guides/refrigeration','energy.gov.au: Refrigeration']]}),
+   mkR({id:'R5',title:'ปรับปรุงการตรวจรั่วและบันทึกสารทำความเย็น',
+     issue:`วงจร ${S.refrig.type} มีการเติมสารทำความเย็น ${fmt(S.refrig.leakKg,1)} kg/ปี`,
+     evidence:s1==null?'ข้อมูลไม่เพียงพอ ไม่ทราบชนิดสาร':`${fmt(S.refrig.leakKg,1)} kg × ${fmt(REFRIGERANTS[S.refrig.type],2)} = ~${fmt(s1/1000,1)} tCO₂e/ปี (Scope 1)`,
+     action:'ตรวจรั่วตามรอบ บันทึกปริมาณเติมทุกครั้ง และซ่อมจุดรั่ว ลดการรั่ว 30–70%',
+     kwh:[0,0,0],thb:[0,0,0],capex:20000,co2:s1==null?0:s1*.5,co2r:s1==null?null:[s1*.3,s1*.5,s1*.7],
+     risk:'ห้ามสมมติว่าสารทั้งระบบรั่ว ต้องใช้บันทึกจริง',conf:'ปานกลาง',approver:'ช่างระบบทำความเย็นที่ได้รับอนุญาต',
+     refs:[['https://thaicarbonlabel.tgo.or.th/','TGO Emission Factor CFO']]}),
+   mkR({id:'R6',title:'เลื่อนโหลดที่เลื่อนเวลาได้มาช่วงแดด',
+     issue:SIM.exp>1?`มีไฟโซลาร์ส่วนเกิน ~${fmt(SIM.exp)} kWh/ปี ที่ยังไม่ได้ใช้`:'ตอนนี้ไม่มีไฟโซลาร์ส่วนเกิน',
+     evidence:SIM.exp>1?'ช่วงเที่ยงกำลังผลิตสูงกว่าโหลด':`self-consumption ${fmt(SIM.selfRatio,1)}% ไฟถูกใช้เองเกือบทั้งหมดแล้ว`,
+     action:SIM.exp>1?'ย้ายการชาร์จรถยกหรือปั๊มสนับสนุนมาช่วง 11:00–14:00 เฉพาะที่ไม่กระทบการผลิตและได้รับอนุมัติ ไม่ใช้กับคอมเพรสเซอร์':'ยังไม่จำเป็น เลื่อนโหลดจะไม่ได้ประโยชน์เพิ่มจนกว่าจะติดโซลาร์ขนาดใหญ่ขึ้น',
+     kwh:[0,SIM.exp*.3,SIM.exp*.5],thb:[0,SIM.exp*.3*rateAt(0)*(1+S.tariff.vat),SIM.exp*.5*rateAt(0)*(1+S.tariff.vat)],capex:0,co2:SIM.exp*.3*ef,
+     risk:'ห้ามเปลี่ยน setpoint หรือสั่ง start/stop คอมเพรสเซอร์อัตโนมัติ',conf:SIM.exp>1?'ปานกลาง':'ไม่เกี่ยวข้องในตอนนี้',approver:'ผู้จัดการโรงงาน',
+     refs:[[EGAT+'168','คลังความรู้ กฟผ.: VPP เทคโนโลยีอัจฉริยะ']]}),
+  ];
+}
+function renderRecs(){
+  const R=buildRecs();
+  $('#recList').innerHTML=R.map(r=>`<article class="rec"><header><h3>${esc(r.title)}</h3><label class="chk"><input type="checkbox" data-measure="${r.id}" ${S.measures[r.id]?'checked':''}>รวมในแผน</label></header>
+   <dl><dt>ปัญหาที่ตรวจพบ</dt><dd>${esc(r.issue)}</dd><dt>หลักฐาน</dt><dd>${esc(r.evidence)}</dd><dt>ข้อเสนอแนะ</dt><dd>${esc(r.action)}</dd>
+   <dt>ผลประหยัด L–B–H</dt><dd>${r.thb[1]>0?`~${fmt(r.thb[0])} / ${fmt(r.thb[1])} / ${fmt(r.thb[2])} บาท/ปี`:'ไม่มีผลประหยัดค่าไฟโดยตรง'}${r.kwh[1]>0?`<br><span class="small muted">~${fmt(r.kwh[0])} / ${fmt(r.kwh[1])} / ${fmt(r.kwh[2])} kWh/ปี</span>`:''}</dd>
+   <dt>เงินลงทุน</dt><dd>${r.capex?`~${fmt(r.capex)} บาท <span class="small muted">(${r.id==='R1'?'ตามใบเสนอราคาที่กรอก':'ค่าประมาณ แก้ตามใบเสนอราคาจริง'})</span>`:'ไม่มี'}</dd>
+   <dt>ระยะคืนทุน</dt><dd>${r.payback?'~'+fmt(r.payback,1)+' ปี':'คำนวณไม่ได้'}</dd>
+   <dt>CO₂e ที่ลดได้</dt><dd>${r.co2r?`~${fmt(r.co2r[0]/1000,1)} / ${fmt(r.co2r[1]/1000,1)} / ${fmt(r.co2r[2]/1000,1)} tCO₂e/ปี`:r.co2>0?`~${fmt(r.co2/1000,1)} tCO₂e/ปี`:'–'}</dd>
+   <dt>ความเสี่ยงและข้อจำกัด</dt><dd>${esc(r.risk)}</dd><dt>ความมั่นใจ</dt><dd><span class="conf">${r.conf}</span></dd><dt>ผู้ตรวจสอบ/อนุมัติ</dt><dd>${esc(r.approver)}</dd>
+   <dt>อ้างอิง</dt><dd>${r.refs.map(([u,t])=>`<a href="${u}" target="_blank" rel="noopener">${esc(t)}</a>`).join('<br>')}</dd></dl></article>`).join('');
+  $$('[data-measure]').forEach(c=>c.addEventListener('change',()=>{S.measures[c.dataset.measure]=c.checked;save();renderWhatIf(R);}));
+  renderWhatIf(R);
+}
+function renderWhatIf(R){
+  const on=R.filter(r=>S.measures[r.id]);
+  const sum=k=>on.reduce((a,r)=>a+(Array.isArray(r[k])?r[k][1]:r[k]),0);
+  const thb=sum('thb'),kwh=sum('kwh'),capex=sum('capex'),co2=on.reduce((a,r)=>a+(r.co2r?r.co2r[1]:r.co2),0);
+  const base=SIM.co2Base+(refrigScope1()||0);
+  $('#whatifSum').innerHTML=`<h3>แผนที่เลือก (${on.length} มาตรการ)</h3><dl>
+   <dt>ประหยัดค่าไฟสุทธิ</dt><dd>~${fmt(thb)} บาท/ปี</dd><dt>ลดการซื้อไฟ</dt><dd>~${fmt(kwh)} kWh/ปี</dd>
+   <dt>เงินลงทุนรวม</dt><dd>~${fmt(capex)} บาท</dd><dt>คืนทุนรวม</dt><dd>${thb>0?'~'+fmt(capex/thb,1)+' ปี':'คำนวณไม่ได้'}</dd>
+   <dt>ลด CO₂e</dt><dd>~${fmt(co2/1000,1)} tCO₂e/ปี</dd><dt>เทียบการปล่อยรวมเดิม</dt><dd>${fmt(co2/base*100,1)}%</dd></dl>
+   <p class="note">Base case ของแต่ละมาตรการรวมกันแบบง่าย ผลจริงอาจซ้อนกัน เช่นมาตรการคอนเดนเซอร์ลดโหลดที่โซลาร์ช่วยจ่าย ใช้เพื่อเปรียบเทียบทางเลือกเท่านั้น</p>
+   <label class="form" style="margin-top:12px"><span style="font-size:13.5px">ขนาดโซลาร์ ${fmt(S.solar.kwp)} kWp</span><input type="range" min="10" max="${Math.max(50,Math.min(400,maxRoofKwp()))}" step="5" data-bind="solar.kwp" value="${S.solar.kwp}" style="accent-color:var(--sun)"></label>`;
+}
+
+/* REPORT */
+const REFS=[
+ ['https://www.energy.gov.au/business/equipment-guides/refrigeration','Australian Government DCCEEW, Refrigeration (metering and refrigeration efficiency)'],
+ ['https://doi.org/10.1016/j.egyr.2022.05.171','Energy Reports 8 (2022): Specific energy consumption of cold storage rooms in Thailand'],
+ ['https://www.eeca.govt.nz/assets/EECA-Resources/Co-funding/Sector-Decarb-Files/Good-Practice-Guide-Industrial-Refrigeration.pdf','EECA (2025) Good Practice Guide: Industrial Refrigeration'],
+ ['https://thaicarbonlabel.tgo.or.th/','TGO Emission Factor CFO (ม.ค. 2569, อัปเดต ก.พ. 2569)'],
+ ['https://globalsolaratlas.info/','Global Solar Atlas (World Bank / ESMAP / Solargis)'],
+ ['https://www.pea.co.th/en/our-services/tariff/ft?page=0','PEA: Electricity tariff / Ft'],
+ ['https://gls.egat.co.th/knowledge','คลังความรู้ ห้องเรียนสีเขียว กฟผ. (บทความโซลาร์เซลล์, ค่าไฟ, Net Zero)'],
+];
+function renderReport(){syncBound();$('#refs').innerHTML=REFS.map(([u,t])=>`<li><a href="${u}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('');}
+(function reportEvents(){
+  $('#expBills').addEventListener('click',()=>{const B=bills();download('coldsmart-monthly.csv','\ufeffyear,month,kwh,total_thb,peak_kw,tonnes,kgco2e,data_quality\n'+B.map(b=>[b.year,b.month,b.kwh,b.total,b.peak??'',b.tonnes??'',Math.round(b.kwh*efTotal()),b.quality].join(',')).join('\n'),'text/csv');});
+  $('#expEquip').addEventListener('click',()=>{const rows=EQUIP.map(e=>{const k=e.type==='Cold Room'?roomKwhMonth(e.id):eqMonthKwh(e);return [e.id,`"${e.name}"`,e.type,`"${e.loc}"`,e.rated??'',k!=null?Math.round(k*12):'',k!=null?Math.round(k*12*SIM.avgRate):'',k!=null?Math.round(k*12*S.ef.grid):'',e.status,e.quality].join(',');});download('coldsmart-equipment.csv','\ufeffasset_id,name,type,location,rated_kw,kwh_per_year,thb_per_year,kgco2e_per_year,status,data_quality\n'+rows.join('\n'),'text/csv');});
+  $('#expPng').addEventListener('click',()=>{if(!charts.chHourly){go('overview');}setTimeout(()=>download('coldsmart-load-vs-solar.png',charts.chHourly.toBase64Image('image/png',1)),200);});
+  $('#expReport').addEventListener('click',printReport);
+  $('#resetAll').addEventListener('click',()=>{if(!confirm('ล้างข้อมูลที่กรอกไว้ทั้งหมด marker บนแปลน และแปลนที่อัปโหลด แล้วกลับไปใช้ข้อมูลตัวอย่าง?'))return;localStorage.removeItem(KEY);localStorage.removeItem(PLAN_KEY);location.reload();});
+})();
+function printReport(){
+  if(!charts.chHourly)renderOverview();
+  const R=buildRecs().filter(r=>S.measures[r.id]);
+  const img=charts.chHourly?.toBase64Image('image/png',1);
+  $('#report').innerHTML=`<h1>รายงานสรุป ColdSmart AI</h1><p>โรงงานห้องเย็นตัวอย่าง (ข้อมูลตัวอย่างจำลอง), พิมพ์วันที่ ${new Date().toLocaleDateString('th-TH',{dateStyle:'long'})}</p>
+  <h2>สรุปพลังงานและโซลาร์ (ต่อปี)</h2><table>
+  <tr><td>การใช้ไฟรวม</td><td>${fmt(SIM.load)} kWh</td></tr><tr><td>ค่าไฟทั้งปี ก่อนติดโซลาร์ (รวม VAT)</td><td>~${fmt(SIM.costBase)} บาท</td></tr>
+  <tr><td>ขนาดโซลาร์ที่จำลอง</td><td>${fmt(SIM.kwp)} kWp, yield ${fmt(SIM.yield)} kWh/kWp/ปี</td></tr><tr><td>ผลิตได้ / ใช้เอง</td><td>~${fmt(SIM.pv)} / ${fmt(SIM.self)} kWh (${fmt(SIM.selfRatio,1)}%)</td></tr>
+  <tr><td>ประหยัดสุทธิ</td><td>~${fmt(SIM.net)} บาท/ปี</td></tr><tr><td>คืนทุน</td><td>${SIM.payback?'~'+fmt(SIM.payback,1)+' ปี':'คำนวณไม่ได้'}</td></tr>
+  <tr><td>Scope 2 ก่อน / หลัง</td><td>~${fmt(SIM.co2Base/1000,1)} / ${fmt(SIM.co2After/1000,1)} tCO₂e</td></tr><tr><td>Scope 1 สารทำความเย็น</td><td>${refrigScope1()==null?'ข้อมูลไม่เพียงพอ':'~'+fmt(refrigScope1()/1000,1)+' tCO₂e'}</td></tr></table>
+  ${img?`<h2>โหลดไฟเทียบโซลาร์ เดือน${MONTHS_FULL[S.month]}</h2><img src="${img}" alt="">`:''}
+  <h2>มาตรการที่เลือก</h2><table><tr><th>มาตรการ</th><th>ประหยัด (บาท/ปี)</th><th>ลงทุน (บาท)</th><th>คืนทุน</th><th>ความมั่นใจ</th><th>ผู้อนุมัติ</th></tr>
+  ${R.map(r=>`<tr><td>${esc(r.title)}</td><td>~${fmt(r.thb[1])}</td><td>${fmt(r.capex)}</td><td>${r.payback?fmt(r.payback,1)+' ปี':'–'}</td><td>${r.conf}</td><td>${esc(r.approver)}</td></tr>`).join('')}</table>
+  <h2>สมมติฐานหลัก</h2><ul><li>EF ไฟฟ้า ${S.ef.grid} kgCO₂e/kWh (TGO CFO Scope 2, Grid mix 2022–2024)</li><li>ค่าไฟฐาน ${S.tariff.base}, Ft ${S.tariff.ft} บาท/หน่วย, Demand ${S.tariff.demandRate} บาท/kW, ค่าบริการ ${S.tariff.service} บาท/เดือน, VAT ${S.tariff.vat*100}% (ค่าตัวอย่าง)</li><li>EF Scope 3 ${S.ef.scope3} kgCO₂e/kWh (สมมติฐานของทีม)</li><li>CAPEX ${fmt(SIM.capex)} บาท, O&amp;M ${fmt(SIM.om)} บาท/ปี (ใบเสนอราคาสมมติ)</li><li>โหลดและกำลังผลิตเป็นโปรไฟล์จำลองรายชั่วโมงของวันตัวแทนแต่ละเดือน</li></ul>
+  <p><b>คำเตือน:</b> รายงานนี้เป็นผลวิเคราะห์เบื้องต้น ไม่ใช่คำสั่งควบคุมเครื่องจักร ไม่ใช่แบบติดตั้ง และไม่ใช่การรับรองผลประหยัดหรือคาร์บอนเครดิต</p>
+  <h2>แหล่งอ้างอิง</h2><ol>${REFS.map(([u,t])=>`<li>${esc(t)}: ${u}</li>`).join('')}</ol>`;
+  if(inFrame){$('#dTitle').textContent='รายงานสรุป';$('#dBody').innerHTML='<p class="note">หน้านี้พิมพ์ไม่ได้ เปิดเว็บในเบราว์เซอร์โดยตรงเพื่อบันทึกเป็น PDF</p>'+$('#report').innerHTML;openDrawer('drawer');return;}
+  setTimeout(()=>window.print(),100);
+}
+
+/* ASSISTANT (rule-based) */
+const CHIPS=['ค่าไฟเดือนนี้เท่าไหร่','ติดโซลาร์คุ้มไหม','ควรติดโซลาร์กี่ kWp','ประหยัดไฟยังไงดี','ลด CO₂ ได้เท่าไหร่','อุณหภูมิห้องเย็นตอนนี้','ช่วยปิด Compressor 03 ให้หน่อย'];
+function answer(q){
+  const t=q.toLowerCase(), M=SIM.months[S.month], mn=MONTHS_FULL[S.month], s1=refrigScope1();
+  if(/สั่ง|ปิด|เปิดเครื่อง|start|stop|setpoint|ตั้งค่าอุณหภูมิ|ลดอุณหภูมิ|bypass|plc|modbus/.test(t))
+    return ['ColdSmart ไม่ส่งคำสั่งไปเครื่องจักรจริง ไม่เปิด/ปิดคอมเพรสเซอร์ และไม่เปลี่ยน setpoint การเปลี่ยนแปลงจริงต้องทำผ่านระบบควบคุมเดิมโดยวิศวกรผู้ดูแล\n\nถ้าอยากรู้ว่าปิดเครื่องหรือปรับอุณหภูมิแล้วเกิดอะไร ลองในหน้าโรงงาน 3D กด "เต็มจอ" แล้วใช้แผงควบคุม (จำลอง) จะเห็นไฟที่ลดลงและเวลาที่ห้องจะอุ่นเกินช่วงปลอดภัย','ข้อกำหนดความปลอดภัย ข้อ L'];
+  if(/สวัสดี|hello|hi\b|ทำอะไรได้|ช่วยอะไร/.test(t))
+    return ['สวัสดีครับ ถามได้เช่น ค่าไฟเดือนนี้, ติดโซลาร์คุ้มไหม, ควรติดกี่ kWp, ลดคาร์บอนได้เท่าไร, ประหยัดไฟยังไง, อุณหภูมิห้องเย็น, คอมเพรสเซอร์ตัวไหนกินไฟสุด','ผู้ช่วยแบบกฎ ใช้ข้อมูลในระบบ'];
+  if(/กี่\s*kwp|ขนาด|ติดเท่า|ติดกี่/.test(t)){
+    const maxK=maxRoofKwp();const r=simulate({kwp:maxK});
+    return [`หลังคาติดได้สูงสุด ~${fmt(maxK)} kWp (${fmt(S.solar.roof)} m² ÷ ${S.solar.m2PerKwp} m²/kWp)\nที่ขนาดนั้นยังใช้ไฟเองได้ ${fmt(r.selfRatio,1)}% เพราะห้องเย็นมีโหลดตลอด 24 ชม. ไฟโซลาร์จึงแทบไม่ล้น\nประหยัดสุทธิ ~${fmt(r.net)} บาท/ปี คืนทุน ~${r.payback?fmt(r.payback,1):'–'} ปี ลด ~${fmt(r.co2Avoided/1000,1)} tCO₂e/ปี\n\nขนาดที่ตั้งไว้ตอนนี้ ${fmt(SIM.kwp)} kWp คืนทุน ~${SIM.payback?fmt(SIM.payback,1):'–'} ปี ก่อนตัดสินใจต้องให้ผู้ติดตั้งสำรวจเงาบังและโครงสร้างหลังคา`,'Solar PV Planner, Global Solar Atlas, คลังความรู้ กฟผ. “รู้ไว้ก่อนติดตั้ง”'];}
+  if(/คืนทุน|payback|คุ้ม/.test(t))return [SIM.payback?`โซลาร์ ${fmt(SIM.kwp)} kWp ลงทุน ${fmt(SIM.capex)} บาท ประหยัดสุทธิ ~${fmt(SIM.net)} บาท/ปี คืนทุน ~${fmt(SIM.payback,1)} ปี\nถ้าแดดน้อยกว่าคาด 10%: คืนทุน ~${fmt(simulate({yield:S.solar.yield*.9}).payback,1)} ปี`:'ยังคำนวณคืนทุนไม่ได้ เพราะเงินประหยัดสุทธิไม่เป็นบวกจากสมมติฐานนี้','สูตร Simple payback = CAPEX ÷ Net annual savings'];
+  if(/ประหยัด.*(ยังไง|อย่างไร|ไง|วิธี)|ลดค่าไฟ|ลดไฟ|ทำยังไง|แนะนำ/.test(t)){
+    const R=buildRecs().filter(r=>r.thb[1]>0).sort((a,b)=>b.thb[1]-a.thb[1]).slice(0,3);
+    return ['3 วิธีที่ประหยัดได้มากสุดตามข้อมูลตอนนี้:\n'+R.map((r,i)=>`${i+1}. ${r.title}: ~${fmt(r.thb[1])} บาท/ปี${r.payback?`, คืนทุน ~${fmt(r.payback,1)} ปี`:''}`).join('\n')+'\n\nรายละเอียด หลักฐาน และผู้ที่ต้องอนุมัติอยู่ในหน้าคำแนะนำ','หน้าคำแนะนำ (rule-based), สูตรค่าไฟของทีม'];}
+  if(/อุณหภูมิ|กี่องศา|°c|ห้อง a|ห้อง b|ห้องเย็น.*(ร้อน|เย็น)/.test(t)){
+    const c=F3.CTL;const tA=c?c.temp.RA:EQ.RA.roomT,tB=c?c.temp.RB:EQ.RB.roomT;
+    return [`Cold Room A (Chilled): ${fmt(tA,1)} °C, setpoint ${fmt(c?c.sp.RA:EQ.RA.setT,1)} °C\nCold Room B (Frozen): ${fmt(tB,1)} °C, setpoint ${fmt(c?c.sp.RB:EQ.RB.setT,1)} °C\n${EQ.RA.note||''}`,'ค่าจากข้อมูลตัวอย่างจำลอง ไม่ได้อ่านจาก sensor จริง'];}
+  if(/co2|คาร์บอน|ก๊าซ|ghg|โลกร้อน/.test(t))return [`ตอนนี้ปล่อยคาร์บอนจากไฟฟ้า ~${fmt(SIM.co2Base/1000,1)} tCO₂e/ปี (Scope 2+3)${s1!=null?` และจากสารทำความเย็นรั่ว ~${fmt(s1/1000,1)} tCO₂e/ปี (Scope 1)`:''}\nโซลาร์ ${fmt(SIM.kwp)} kWp ลดได้ ~${fmt(SIM.co2Avoided/1000,1)} tCO₂e/ปี (คิดตาม Scope 2 ตามสูตรของทีม)\nการลดรั่วของสาร ${S.refrig.type} ลงครึ่งหนึ่งลดได้อีก ~${s1!=null?fmt(s1/2000,1):'–'} tCO₂e/ปี ด้วยเงินลงทุนน้อยกว่ามาก`,`EF ไฟฟ้า Scope 2 ${S.ef.grid}, Scope 3 ${S.ef.scope3} kgCO₂e/kWh, ${S.refrig.type} ${fmt(REFRIGERANTS[S.refrig.type]??0,1)} kgCO₂e/kg`];
+  if(/คอมเพรสเซอร์|compressor|กินไฟ/.test(t)){const L=['C01','C02','C03'].map(id=>({e:EQ[id],k:eqMonthKwh(EQ[id])})).sort((a,b)=>b.k-a.k);return [L.map(x=>`${x.e.name}: ${x.e.meteredMonth?'':'~'}${fmt(x.k)} kWh/เดือน (${x.e.quality==='Measured'?'วัดจริง':'ประมาณการ'})`).join('\n')+`\n\nCompressor 01 ใช้ไฟสูงสุดและเป็นตัวเดียวที่มี sub-meter ตัวเลขของตัวอื่นเป็นค่าประมาณ แนะนำติด sub-meter เพิ่มก่อนสรุป`,'Equipment records, data quality'];}
+  if(/sec|มาตรฐาน|cold room|ห้องเย็น/.test(t)){return [['RA','RB'].map(id=>{const e=EQ[id],sec=roomKwhMonth(id)*12/e.vol,[lo,hi]=SEC_BENCH[e.sub];return `${e.name} (${e.sub}): ~${fmt(sec)} kWh/m³·ปี เทียบช่วงห้อง ${e.sub} ในไทย ${lo}–${hi}`;}).join('\n')+'\n\nทั้งสองห้องอยู่ในช่วงที่พบในงานสำรวจ แต่ค่าเป็นการจัดสรร ไม่ใช่ค่าวัดรายห้อง ใช้เป็น benchmark เบื้องต้นเท่านั้น','Energy Reports 8 (2022), สำรวจห้องเย็น 161 ห้องในไทย'];}
+  if(/ค่าไฟ|บาท|เงิน|บิล/.test(t)){const b=M.billAfter;return [`ค่าไฟเดือน${mn} (จำลอง หลังติดโซลาร์ ${fmt(SIM.kwp)} kWp): ~${fmt(b.total_cost)} บาท รวม VAT\n- ค่าไฟฐาน ${fmt(b.energy_cost)} บาท, Ft ${fmt(b.ft_cost)} บาท, Demand ${fmt(b.demand_cost)} บาท, ค่าบริการ ${fmt(b.service)} บาท, VAT ${fmt(b.vat_amount)} บาท\nถ้าไม่มีโซลาร์จะเป็น ~${fmt(M.costBase)} บาท ลดลง ~${fmt(M.avoided)} บาท\nทั้งปีประหยัดสุทธิ ~${fmt(SIM.net)} บาท หลังหัก O&M`,'สูตรค่าไฟของทีม ใช้อัตราในหน้าตั้งค่า (ค่าตัวอย่าง)'];}
+  return ['ยังตอบคำถามนี้ไม่ได้ ลองถามเรื่อง ค่าไฟเดือนนี้, ติดโซลาร์คุ้มไหม, ควรติดกี่ kWp, ลดคาร์บอน, ประหยัดไฟยังไง, อุณหภูมิห้องเย็น หรือคอมเพรสเซอร์ หรือเลือกคำถามด้านล่าง','ผู้ช่วยแบบกฎ ใช้ข้อมูลในระบบ ยังไม่เชื่อม AI'];
+}
+function say(q){const chat=$('#chat');chat.insertAdjacentHTML('beforeend',`<div class="msg me">${esc(q)}</div>`);const [a,src]=answer(q);chat.insertAdjacentHTML('beforeend',`<div class="msg bot">${esc(a)}<span class="src">ที่มา: ${esc(src)}</span></div>`);chat.parentElement.scrollTop=chat.parentElement.scrollHeight;}
+$('#chips').innerHTML=CHIPS.map(c=>`<button type="button">${c}</button>`).join('');
+$$('#chips button').forEach(b=>b.addEventListener('click',()=>say(b.textContent)));
+$('#askForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#askInput').value.trim();if(v){say(v);$('#askInput').value='';}});
+$('#openAsk').addEventListener('click',()=>{openDrawer('askDrawer');if(!$('#chat').children.length)$('#chat').innerHTML=`<div class="msg bot">ถามเรื่องพลังงานของโรงงานได้ ผมคำนวณจากข้อมูลในระบบและบอกที่มาทุกครั้ง แต่ไม่สั่งงานเครื่องจักร<span class="src">ผู้ช่วยแบบกฎ (rule-based) ยังไม่เชื่อม AI</span></div>`;$('#askInput').focus();});
+
+/* boot */
+syncBound();
+go(location.hash.slice(1)||'overview');
+addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(v!==current)go(v);});
+</script>
+</body>
